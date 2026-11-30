@@ -12,19 +12,60 @@ type DeckPickerProps = {
   series: CardSeries;
   /** Jouer avec le deck choisi. */
   onUseDeck: (deck: SavedDeck) => void;
+  /** Cartes cochées en ce moment (pour enregistrer le deck modifié). */
+  currentCardIds?: string[];
+  /** Coche les cartes d'un deck pour le modifier ici, sans quitter le choix des cartes. */
+  onLoadDeck?: (cardIds: string[]) => void;
 };
 
 /**
  * Bouton « Decks » de l'écran de choix des cartes : liste les decks de la série,
- * puis propose de modifier le deck ou de jouer avec.
+ * puis propose de les modifier (ici même) ou de jouer avec.
+ * Pendant une modification : bouton pour enregistrer les cartes cochées dans le deck.
  */
-export function DeckPicker({ series, onUseDeck }: DeckPickerProps) {
+export function DeckPicker({ series, onUseDeck, currentCardIds, onLoadDeck }: DeckPickerProps) {
   const router = useRouter();
-  const { decks, isLoggedIn } = useDecks();
+  const { decks, isLoggedIn, updateDeckContent, addDeck } = useDecks();
   const [open, setOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // deck en cours de modification sur cet écran
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   if (!isLoggedIn) return null;
+
+  const editingDeck = decks.find((deck) => deck.id === editingId) ?? null;
+  const cardIds = currentCardIds ?? [];
+
+  function flash(text: string) {
+    setSavedNotice(text);
+    setTimeout(() => setSavedNotice(null), 2500);
+  }
+
+  /** Enregistre les cartes cochées dans le deck modifié. */
+  function saveEditingDeck() {
+    if (!editingDeck || cardIds.length === 0) return;
+    // les choix d'Invocation des Pokémon retirés du deck ne servent plus
+    const summonChoiceIds: Record<string, string[]> = Object.fromEntries(
+      Object.entries(editingDeck.summonChoiceIds).filter(([summonerId]) => cardIds.includes(summonerId))
+    ) as Record<string, string[]>;
+    updateDeckContent(editingDeck.id, {
+      cardIds,
+      invocationCardIds: editingDeck.invocationCardIds,
+      summonChoiceIds,
+    });
+    flash(`« ${editingDeck.name} » enregistré ✓`);
+  }
+
+  /** Nouveau deck avec les cartes cochées. */
+  function saveAsNewDeck() {
+    if (cardIds.length === 0) return;
+    const id = addDeck(series, { cardIds, invocationCardIds: [], summonChoiceIds: {} });
+    if (id) {
+      setEditingId(id);
+      flash('Nouveau deck enregistré ✓');
+    }
+  }
 
   // Seulement les decks de la série de la partie.
   const seriesDecks = decks.filter((deck) => deck.series === series);
@@ -39,6 +80,35 @@ export function DeckPicker({ series, onUseDeck }: DeckPickerProps) {
       <Pressable style={styles.openButton} onPress={() => setOpen(true)} accessibilityRole="button">
         <Text style={styles.openButtonText}>📚 Decks</Text>
       </Pressable>
+
+      {/* Modification d'un deck ici même */}
+      {onLoadDeck && (editingDeck || cardIds.length > 0) && (
+        <View style={styles.editBox}>
+          {editingDeck ? (
+            <>
+              <Text style={styles.editTitle}>✏️ Modification de « {editingDeck.name} »</Text>
+              <Text style={styles.muted}>Coche ou décoche des cartes, puis enregistre.</Text>
+              <View style={styles.choiceRow}>
+                <Pressable
+                  style={[styles.choiceButton, styles.useButton, cardIds.length === 0 && { opacity: 0.4 }]}
+                  onPress={saveEditingDeck}
+                  disabled={cardIds.length === 0}
+                >
+                  <Text style={styles.choiceText}>💾 Enregistrer</Text>
+                </Pressable>
+                <Pressable style={[styles.choiceButton, styles.editButton]} onPress={() => setEditingId(null)}>
+                  <Text style={styles.choiceText}>Terminer</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <Pressable style={[styles.choiceButton, styles.editButton]} onPress={saveAsNewDeck}>
+              <Text style={styles.choiceText}>➕ Enregistrer ces cartes comme deck</Text>
+            </Pressable>
+          )}
+          {savedNotice && <Text style={styles.saved}>{savedNotice}</Text>}
+        </View>
+      )}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.backdrop}>
@@ -68,6 +138,12 @@ export function DeckPicker({ series, onUseDeck }: DeckPickerProps) {
                           style={[styles.choiceButton, styles.editButton]}
                           onPress={() => {
                             close();
+                            if (onLoadDeck) {
+                              // modifier ici : on coche ses cartes, puis « Enregistrer »
+                              onLoadDeck(deck.cardIds);
+                              setEditingId(deck.id);
+                              return;
+                            }
                             router.push({
                               pathname: '/deck-editor',
                               params: { serie: deck.series, deckId: deck.id },
@@ -180,6 +256,25 @@ const styles = {
     color: COLORS.text,
     fontFamily: FONTS.button,
     fontSize: 15,
+  },
+  editBox: {
+    alignSelf: 'flex-end' as const,
+    maxWidth: 320,
+    padding: 10,
+    gap: 6,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+  },
+  editTitle: {
+    color: COLORS.yellow,
+    fontFamily: FONTS.button,
+    fontSize: 15,
+  },
+  saved: {
+    color: '#4CD964',
+    fontSize: 14,
   },
   link: {
     color: COLORS.yellow,

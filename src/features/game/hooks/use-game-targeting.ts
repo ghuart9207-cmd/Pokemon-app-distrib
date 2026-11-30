@@ -1,5 +1,6 @@
 import type {
   Attack,
+  BoardState,
   PendingOpponentTarget,
   Player,
   PlayerStatusState,
@@ -8,6 +9,7 @@ import type {
 } from '@/features/game/types';
 
 type UseGameTargetingOptions = {
+  board: BoardState;
   pendingOpponentTarget: PendingOpponentTarget | null;
   setPendingOpponentTarget: SetState<PendingOpponentTarget | null>;
   player1Damage: number;
@@ -22,6 +24,7 @@ type UseGameTargetingOptions = {
 };
 
 export function useGameTargeting({
+  board,
   pendingOpponentTarget,
   setPendingOpponentTarget,
   player1Damage,
@@ -101,6 +104,16 @@ export function useGameTargeting({
   ): boolean {
     const secondaryDamage = attack.secondaryBenchOrPlayerDamage ?? 0;
     if (secondaryDamage <= 0) {
+      return false;
+    }
+
+    // Attaque sur le joueur adverse : les dégâts en plus ne peuvent viser qu'un Pokémon adverse.
+    // S'il n'en a aucun, il n'y a rien à choisir (sinon le jeu resterait bloqué).
+    const opponent = attacker.owner === 1 ? 2 : 1;
+    const opponentHasPokemon = Object.values(board).some(
+      (pokemon) => pokemon && pokemon.owner === opponent
+    );
+    if (mainTargetCell === null && !opponentHasPokemon) {
       return false;
     }
 

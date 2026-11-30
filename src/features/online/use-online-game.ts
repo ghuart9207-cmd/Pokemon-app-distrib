@@ -51,7 +51,7 @@ const TUNNELED_ACTIONS = new Set<ActionName>([
  */
 export function useOnlineGame(rawGame: GameApi, you: Seat) {
   const online = useOnline();
-  const { log, isAwaitingEcho, sendAction, reportGameOver } = online;
+  const { log, isAwaitingEcho, sendAction, reportGameOver, sendGameState, propose } = online;
 
   const [appliedCount, setAppliedCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -134,6 +134,26 @@ export function useOnlineGame(rawGame: GameApi, you: Seat) {
     if (!rawGame.gameOver) reportedRef.current = false;
   });
 
+  // État utile au chrono du serveur (phase, à qui le tour, manche, dégâts, Pokémon).
+  // Envoyé seulement quand l'écran est à jour (pas pendant qu'on rejoue le journal).
+  const lastStateRef = useRef('');
+  useEffect(() => {
+    if (appliedCount < log.length) return;
+    const pokemonIds = (cards: GameCard[]) =>
+      cards.filter(isPokemonCard).map((card) => card.id.split('~')[0]);
+    const state = {
+      phase: rawGame.gameOver ? 'over' : rawGame.setupPhase === 'battle' ? 'battle' : 'setup',
+      currentPlayer: rawGame.currentPlayer,
+      round: rawGame.round,
+      scores: [rawGame.player2Damage, rawGame.player1Damage],
+      cards: { 1: pokemonIds(rawGame.player1SetupCards), 2: pokemonIds(rawGame.player2SetupCards) },
+    };
+    const key = JSON.stringify(state);
+    if (key === lastStateRef.current) return;
+    lastStateRef.current = key;
+    sendGameState(state);
+  });
+
   useEffect(() => {
     return () => {
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
@@ -175,8 +195,14 @@ export function useOnlineGame(rawGame: GameApi, you: Seat) {
     sendAction(name, payload);
   }
 
+  const onlineGame = createOnlineGame(rawGame, send);
   return {
-    game: createOnlineGame(rawGame, send),
+    game: {
+      ...onlineGame,
+      // Recommencer : il faut l'accord de l'adversaire (demande envoyée au serveur)
+      restartSameCards: () => propose('restartSame'),
+      restartGame: () => propose('restart'),
+    },
     notice,
     canAct,
   };

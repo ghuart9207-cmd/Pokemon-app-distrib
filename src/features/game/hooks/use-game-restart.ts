@@ -120,6 +120,7 @@ type UseGameRestartOptions = {
   setPlayer2Damage: SetState<number>;
   setGameOver: SetState<boolean>;
   setForfeitedPlayer: SetState<Player | null>;
+  setAgreedDraw: SetState<boolean>;
   setMessage: SetState<string>;
   player1SetupCards: GameCard[];
   player2SetupCards: GameCard[];
@@ -192,6 +193,7 @@ export function useGameRestart(options: UseGameRestartOptions) {
     options.setPlayer2Damage(0);
     options.setGameOver(false);
     options.setForfeitedPlayer(null);
+    options.setAgreedDraw(false);
   }
 
   function restartGame() {

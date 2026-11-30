@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { useAuth } from '@/features/auth/auth-context';
-import { getAvatarSource } from '@/features/auth/avatars';
+import { AvatarImage } from '@/features/auth/components/avatar-image';
 import { fetchMatchHistory, type MatchSide, type MatchSummary } from '@/features/auth/matches';
 import { PokemonHandCard } from '@/features/game/components/cards/pokemon-hand-card';
 import { ALL_SERIES_POKEMON_CARDS } from '@/features/game/data';
@@ -64,13 +64,12 @@ function formatDate(value: string | null) {
   return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-/** Image de profil (carré). */
+/** Image de profil (carré), avec le réglage choisi par le joueur. */
 function Avatar({ avatarUrl }: { avatarUrl: string | null }) {
-  const source = getAvatarSource(avatarUrl);
-  return source ? (
-    <Image source={source as never} style={styles.avatar} resizeMode="cover" />
-  ) : (
-    <View style={[styles.avatar, styles.empty]} />
+  return (
+    <View style={styles.avatar}>
+      <AvatarImage avatarUrl={avatarUrl} width={AVATAR_SIZE - 4} height={AVATAR_SIZE - 4} borderRadius={6} />
+    </View>
   );
 }
 

@@ -17,6 +17,9 @@ import type {
   ActionName,
   OnlineAction,
   OnlinePlayer,
+  ChatMessage,
+  ProposalKind,
+  RoomMeta,
   RoomState,
   ServerMessage,
 } from './protocol';
@@ -53,6 +56,22 @@ type OnlineContextValue = {
   /** Annonce la fin de la partie (winner : 1, 2 ou 0 pour une égalité). */
   reportGameOver: (winner: 0 | 1 | 2, details?: GameOverDetails) => void;
   clearError: () => void;
+  /** Chrono, pause et demande en cours (null : rien reçu, ou ancien serveur). */
+  meta: RoomMeta | null;
+  /** Moment (Date.now()) où `meta` a été reçu : pour décompter le chrono. */
+  metaReceivedAt: number;
+  /** Dernière annonce du serveur (demande, refus, pause, abandon…). */
+  metaNotice: string | null;
+  /** Demande à l'adversaire : égalité, pause, recommencer. */
+  propose: (kind: ProposalKind) => void;
+  /** Réponse à la demande de l'adversaire. */
+  respondToProposal: (accept: boolean) => void;
+  /** Prêt à reprendre après une pause. */
+  setReady: () => void;
+  /** S'abonner aux messages privés reçus en direct (renvoie la fonction pour se désabonner). */
+  subscribeChat: (listener: (message: ChatMessage) => void) => () => void;
+  /** Envoie l'état utile au chrono (phase, tour, dégâts, Pokémon). */
+  sendGameState: (state: object) => void;
   /** Joueurs connectés au serveur (null : pas encore reçu, ou ancien serveur). */
   onlinePlayers: OnlinePlayer[] | null;
   /**
@@ -89,6 +108,10 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [isAwaitingEcho, setIsAwaitingEcho] = useState(false);
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayer[] | null>(null);
+  const [meta, setMeta] = useState<RoomMeta | null>(null);
+  const chatListenersRef = useRef(new Set<(message: ChatMessage) => void>());
+  const [metaReceivedAt, setMetaReceivedAt] = useState(0);
+  const [metaNotice, setMetaNotice] = useState<string | null>(null);
   const [presenceStatus, setPresenceStatus] = useState<PresenceStatus>('connecting');
   const presenceCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -147,6 +170,8 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
     logRef.current = [];
     setRoom(null);
     setLog([]);
+    setMeta(null);
+    setMetaNotice(null);
     clearEchoWait();
   }
 
@@ -187,6 +212,10 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
         setPresenceStatus('ok');
         break;
 
+      case 'chat_message':
+        chatListenersRef.current.forEach((listener) => listener(message.message));
+        break;
+
       case 'room_update':
         if (roomRef.current) {
           roomRef.current = { ...roomRef.current, players: message.players };
@@ -212,8 +241,22 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
         refreshPlayerRef.current();
         break;
 
+      case 'room_meta': {
+        const { type: _type, notice, ...rest } = message;
+        setMeta(rest);
+        setMetaReceivedAt(Date.now());
+        if (notice) setMetaNotice(notice);
+        break;
+      }
+
       case 'error':
         if (message.code === 'ROOM_CLOSED') resetRoom();
+        // Demande refusée par le serveur (déjà faite ce tour…) ou partie en pause
+        if (message.code === 'PROPOSAL' || message.code === 'PAUSED') {
+          clearEchoWait();
+          setMetaNotice(message.message);
+          break;
+        }
         // Action refusée par le serveur (souvent : serveur pas à jour).
         if (message.code === 'BAD_ACTION') {
           clearEchoWait();
@@ -383,6 +426,29 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
     sendRaw({ type: 'game_over', winner, ...details });
   }
 
+  function propose(kind: ProposalKind) {
+    if (!sendRaw({ type: 'propose', kind })) setError('Connexion perdue, reconnexion en cours…');
+  }
+
+  function respondToProposal(accept: boolean) {
+    sendRaw({ type: 'respond', accept });
+  }
+
+  function setReady() {
+    sendRaw({ type: 'ready' });
+  }
+
+  function subscribeChat(listener: (message: ChatMessage) => void) {
+    chatListenersRef.current.add(listener);
+    return () => {
+      chatListenersRef.current.delete(listener);
+    };
+  }
+
+  function sendGameState(state: object) {
+    sendRaw({ type: 'game_state', ...state });
+  }
+
   // Connecté à un compte : on ouvre la connexion tout de suite (liste des joueurs en ligne).
   useEffect(() => {
     if (token) connectForPresence();
@@ -430,6 +496,14 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
         leaveRoom,
         sendAction,
         reportGameOver,
+        meta,
+        metaReceivedAt,
+        metaNotice,
+        propose,
+        respondToProposal,
+        setReady,
+        sendGameState,
+        subscribeChat,
         clearError: () => setError(null),
         onlinePlayers,
         presenceStatus,

@@ -1,7 +1,11 @@
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/features/auth/auth-context';
+import { MessagesButton } from '@/features/messages/messages-button';
+import { useMessages } from '@/features/messages/messages-context';
 import { COLORS, FONTS } from '@/features/ui/theme';
 
 type Mode = {
@@ -29,9 +33,21 @@ const MODES: Mode[] = [
 /** « Jouer en ligne » : choix entre partie classée et partie amicale. */
 export default function OnlineModeScreen() {
   const router = useRouter();
+  const { player } = useAuth();
+  const { openChat } = useMessages();
+
+  // « Jouer en ligne » : la fenêtre de messages s'ouvre à droite
+  useEffect(() => {
+    if (player) openChat();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player?.id]);
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* onglet Messagerie en haut à droite */}
+      <View style={{ position: 'absolute', top: 16, right: 16, zIndex: 10 }}>
+        <MessagesButton />
+      </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.panels}>
           {MODES.map((mode) => (

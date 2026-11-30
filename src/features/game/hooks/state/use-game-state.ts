@@ -59,6 +59,8 @@ export function useGameState() {
   const [gameOver, setGameOver] = useState(false);
   // Joueur qui a abandonné (la partie est alors terminée).
   const [forfeitedPlayer, setForfeitedPlayer] = useState<Player | null>(null);
+  // Égalité acceptée par les deux joueurs (en ligne).
+  const [agreedDraw, setAgreedDraw] = useState(false);
   const [message, setMessage] = useState('Tour du joueur 1 : sélectionne Pikachu.');
 
   // --- actions déjà effectuées pendant le tour --------------
@@ -212,6 +214,8 @@ export function useGameState() {
     setGameOver,
     forfeitedPlayer,
     setForfeitedPlayer,
+    agreedDraw,
+    setAgreedDraw,
     message,
     setMessage,
     hasPlacedThisTurn,

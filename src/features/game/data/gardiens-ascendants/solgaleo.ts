@@ -3,7 +3,7 @@ import type { PokemonCard } from '@/features/game/types';
 export const solgaleo: PokemonCard = {
   id: 'solgaleo-001',
   name: 'Solgaleo',
-  stage: 'base',
+  stage: 'niveau2',
   variant: 'normal',
   type: 'metal',
   maxHp: 160,

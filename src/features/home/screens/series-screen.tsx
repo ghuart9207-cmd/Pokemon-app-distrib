@@ -6,6 +6,7 @@ import { CARD_SERIES_LIST } from '@/features/game/data';
 import type { CardSeries } from '@/features/game/types';
 
 import { styles } from './series-screen.styles';
+import { MessagesButton } from '@/features/messages/messages-button';
 
 /**
  * Choix de la série de cartes, après « Jouer » ou « Jouer en ligne ».
@@ -35,6 +36,10 @@ export default function SeriesScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* onglet Messagerie en haut à droite */}
+      <View style={{ position: 'absolute', top: 16, right: 16, zIndex: 10 }}>
+        <MessagesButton />
+      </View>
       <View style={styles.content}>
         <Text style={styles.heading} accessibilityRole="header">
           {isDeck ? 'Nouveau deck' : isOnline ? 'Jouer en ligne' : 'Jouer'}

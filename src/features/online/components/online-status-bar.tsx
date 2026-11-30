@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { useOnline } from '../online-context';
+import { formatDuration, useCountdown } from './online-match-controls';
 import { styles } from './online-status-bar.styles';
 
 type OnlineStatusBarProps = {
@@ -12,7 +13,9 @@ type OnlineStatusBarProps = {
 
 /** Bandeau au-dessus de la partie : qui est qui, à qui de jouer, état de la connexion. */
 export function OnlineStatusBar({ canAct, notice }: OnlineStatusBarProps) {
-  const { room, status } = useOnline();
+  const { room, status, meta } = useOnline();
+  // Chrono du tour (arrêté pendant une pause)
+  const turnRemaining = useCountdown(meta?.turn ? meta.turn.remainingMs : null, !meta?.pause);
 
   if (!room) return null;
 
@@ -35,6 +38,14 @@ export function OnlineStatusBar({ canAct, notice }: OnlineStatusBarProps) {
       ) : (
         <Text style={canAct ? styles.turnYou : styles.turnOpponent}>
           {canAct ? 'À toi de jouer' : "Tour de l'adversaire"}
+        </Text>
+      )}
+
+      {meta?.turn && turnRemaining !== null && (
+        <Text style={turnRemaining < 2 * 60 * 1000 ? styles.notice : styles.text}>
+          ⏱ {meta.turn.player === room.you ? 'Ton tour' : 'Tour adverse'} :{' '}
+          <Text style={styles.strong}>{formatDuration(turnRemaining)}</Text>
+          {meta.pause ? ' (en pause)' : ''}
         </Text>
       )}
 

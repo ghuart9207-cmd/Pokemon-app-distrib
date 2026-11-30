@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+
+import { MessagesButton } from '@/features/messages/messages-button';
 import { Text, View } from 'react-native';
 
 import type { GameApi } from '@/features/game/hooks/use-game';
@@ -23,6 +26,10 @@ type GameViewProps = {
   deckEditorTitle?: string;
   // Didacticiel : panneau d'étape à la place du message.
   tutorial?: TutorialPanelInfo;
+  /** Boutons en plus sous « Abandonner » (en ligne : égalité, pause). */
+  extraControls?: ReactNode;
+  /** Affiché à côté de la main du joueur local (en ligne : messages). */
+  handSide?: ReactNode;
 };
 
 /**
@@ -30,7 +37,14 @@ type GameViewProps = {
  * Il ne contient aucune logique : tout vient de `game`, ce qui permet de lui donner
  * soit le jeu local (GameScreen), soit un jeu synchronisé en ligne.
  */
-export function GameView({ game, localPlayer, deckEditorTitle, tutorial }: GameViewProps) {
+export function GameView({
+  game,
+  localPlayer,
+  deckEditorTitle,
+  tutorial,
+  extraControls,
+  handSide,
+}: GameViewProps) {
   const { isTablet, setupPokemonPerRow } = useSetupLayout();
 
   // En ligne : deck envoyé, on attend que l'adversaire ait fini le sien.
@@ -106,7 +120,20 @@ export function GameView({ game, localPlayer, deckEditorTitle, tutorial }: GameV
         titleOverride={deckEditorTitle}
         headerRight={
           deckEditorTitle ? undefined : (
-            <DeckPicker series={game.cardSeries.id} onUseDeck={game.applySavedDeck} />
+            <View style={{ alignItems: 'flex-end', gap: 8 }}>
+              <DeckPicker
+                series={game.cardSeries.id}
+                onUseDeck={game.applySavedDeck}
+                // modifier un deck sans quitter le choix des cartes
+                onLoadDeck={game.loadSetupDeck}
+                currentCardIds={(game.setupPhase === 'player2'
+                  ? game.player2SetupCards
+                  : game.player1SetupCards
+                ).map((card) => card.id)}
+              />
+              {/* onglet Messagerie, sous « Decks » */}
+              <MessagesButton />
+            </View>
           )
         }
       />
@@ -127,6 +154,8 @@ onChooseDragonEnergy={game.chooseDragonEnergy}
       turnId={game.turnId}
       message={game.message}
       tutorial={tutorial}
+      extraControls={extraControls}
+      handSide={handSide}
       // Joueurs
       player1Hand={game.player1Hand}
       player2Hand={game.player2Hand}

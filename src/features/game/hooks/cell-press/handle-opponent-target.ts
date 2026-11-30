@@ -125,6 +125,13 @@ const protectedFromDamage =
   // (et Talent « subit 30 dégâts de moins provenant des attaques »)
   const fireWaterReduction = getTalentDamageReduction(target, pendingAttacker, board);
 
+  // Réduction posée par une attaque de la cible pendant le tour de l'adversaire
+  // (ex : Pression de Garde de Heatran, Frison) : vaut aussi pour les attaques ciblées.
+  const activeDamageReduction =
+    pendingAttacker && target.attackDamageReductionEndPlayer === pendingAttacker.owner
+      ? (target.attackDamageReduction ?? 0)
+      : 0;
+
 const pendingDamage = protectedFromDamage
   ? 0
   : Math.max(
@@ -135,7 +142,8 @@ const pendingDamage = protectedFromDamage
         getTargetTypeBonusDamage(pendingOpponentTarget.effects, target) +
         // Code des cartes : boost « seulement contre … » (ex : Bandeau Choix)
         (pendingOpponentTarget.damage > 0 ? getScriptBoostVs(pendingAttacker, target, '', board) : 0) -
-        fireWaterReduction
+        fireWaterReduction -
+        activeDamageReduction
     );
 
 
