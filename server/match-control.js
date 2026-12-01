@@ -17,7 +17,7 @@
  * pour que les deux écrans (et un joueur qui revient) les voient.
  */
 
-const TURN_LIMIT_MS = 20 * 60 * 1000;
+const TURN_LIMIT_MS = 15 * 60 * 1000;
 const PAUSE_MS = 60 * 60 * 1000;
 
 const PROPOSAL_KINDS = ['draw', 'pause', 'restartSame', 'restart'];
