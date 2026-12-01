@@ -13,6 +13,11 @@
  *                                         scores : [dégâts infligés par le joueur 1, par le joueur 2]
  *                                         cards  : { 1: [id des Pokémon], 2: [...] } (journal de combat)
  *                                         forfeit : true si la partie s'est finie par un abandon
+ *   { type: 'game_state', phase, currentPlayer, round, scores, cards }
+ *                                         état utile au chrono (envoyé à chaque changement)
+ *   { type: 'propose', kind }             kind : 'draw' | 'pause' | 'restartSame' | 'restart'
+ *   { type: 'respond', accept }           réponse à la demande de l'adversaire
+ *   { type: 'ready' }                     prêt à reprendre après une pause
  *
  * Serveur -> client
  *   { type: 'authed', player }
@@ -20,13 +25,17 @@
  *   { type: 'room_update', players }
  *   { type: 'action', seq, from, name, payload }   envoyée aux DEUX joueurs, dans le même ordre
  *   { type: 'match_recorded' }
+ *   { type: 'room_meta', finished, turn, pause, proposal, used, notice? }
+ *                                         chrono, pause et demandes en cours (voir match-control.js)
  *   { type: 'presence', players }   joueurs connectés : [{ id, pseudo, inGame }]
+ *   { type: 'chat_message', message } nouveau message privé (envoyé ou reçu)
  *   { type: 'error', code, message }
  *
  * Le serveur ne connaît pas les règles : il ordonne les actions et les retransmet.
  */
 const { WebSocketServer } = require('ws');
 const { createRoomManager, RoomError } = require('./rooms');
+const { createMatchControl } = require('./match-control');
 
 const AUTH_TIMEOUT_MS = 10_000;
 const HEARTBEAT_MS = 30_000;
@@ -60,8 +69,7 @@ const ACTION_NAMES = new Set([
   'discardSummonSelect',
   'energyGatherDone',
   'forfeit',
-  'restart',
-  'restartSame',
+  // 'restart', 'restartSame' et 'agreeDraw' : seulement via une demande acceptée (match-control.js)
   'setupToggle',
   'setupConfirm',
   'invAdd',
@@ -89,6 +97,8 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
       if (s && s.socket) send(s.socket, message);
     }
   }
+
+  const matchControl = createMatchControl({ manager, broadcast, recordMatch });
 
   // ---------------------------------------------
   // JOUEURS CONNECTÉS (présence)
@@ -138,6 +148,7 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
     room.seats[seat].connected = true;
     // une seule connexion par joueur : l'ancienne (ancien onglet) est fermée
     if (previous && previous !== socket) previous.close(4000, 'Connecté ailleurs');
+    matchControl.onReconnect(room, seat);
   }
 
   wss.on('connection', (socket) => {
@@ -179,6 +190,7 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
           if (session.player) removePresence(session);
           session.player = player;
           socket.authed = true;
+          socket.playerId = player.id; // pour lui envoyer ses messages privés
           clearTimeout(authTimer);
           send(socket, {
             type: 'authed',
@@ -210,6 +222,7 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
               players: manager.playersInfo(room),
               log: room.log,
             });
+            send(socket, matchControl.meta(room));
             // l'autre joueur est prévenu (arrivée, retour)
             broadcast(room, { type: 'room_update', players: manager.playersInfo(room) });
             broadcastPresence();
@@ -217,6 +230,10 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
           }
 
           case 'leave_room': {
+            // Quitter une partie en cours = abandon
+            const current = session.code && manager.getRoom(session.code);
+            const currentSeat = current && manager.seatOf(current, session.player.id);
+            if (current && currentSeat) matchControl.onLeave(current, currentSeat);
             const room = manager.leaveRoom(session.player.id);
             session.code = null;
             broadcastPresence();
@@ -250,8 +267,31 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
             if (!ACTION_NAMES.has(msg.name) || !Array.isArray(msg.payload)) {
               return sendError(socket, 'BAD_ACTION', 'Action inconnue.');
             }
+            if (matchControl.isPaused(room)) {
+              return sendError(socket, 'PAUSED', 'La partie est en pause.');
+            }
             const entry = manager.appendAction(room, seat, msg.name, msg.payload);
             broadcast(room, { type: 'action', ...entry });
+            // abandon (envoyé tel quel, ou « emballé » dans une action 'cell')
+            const isForfeit =
+              msg.name === 'forfeit' ||
+              (msg.name === 'cell' && msg.payload[0] === '__action' && msg.payload[1] === 'forfeit');
+            if (isForfeit) matchControl.onForfeitAction(room, seat);
+            return;
+          }
+
+          case 'game_state':
+          case 'propose':
+          case 'respond':
+          case 'ready': {
+            const room = session.code && manager.getRoom(session.code);
+            const seat = room && manager.seatOf(room, session.player.id);
+            if (!room || !seat) return sendError(socket, 'NO_ROOM', "Tu n'es dans aucune partie.");
+            if (msg.type === 'game_state') return matchControl.onGameState(room, msg);
+            if (msg.type === 'respond') return matchControl.onRespond(room, seat, msg.accept === true);
+            if (msg.type === 'ready') return matchControl.onReady(room, seat);
+            const refusal = matchControl.onPropose(room, seat, msg.kind);
+            if (refusal) sendError(socket, 'PROPOSAL', refusal);
             return;
           }
 
@@ -262,6 +302,7 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
             if (![0, 1, 2].includes(msg.winner)) return;
 
             room.reports[seat] = msg.winner;
+            matchControl.onClientFinished(room);
             // détails pour le journal de combat (le 1er envoyé suffit : les deux écrans sont identiques)
             if (!room.details && (msg.scores || msg.cards)) {
               room.details = { scores: msg.scores, cards: msg.cards, forfeit: msg.forfeit === true };
@@ -311,6 +352,8 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
         room.seats[seat].connected = false;
         room.seats[seat].socket = null;
         broadcast(room, { type: 'room_update', players: manager.playersInfo(room) });
+        // (le chrono du tour continue de tourner : voir match-control.js)
+        matchControl.onDisconnect(room, seat);
       }
     });
   });
@@ -329,7 +372,14 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
   }, HEARTBEAT_MS);
   heartbeat.unref();
 
-  return { wss, manager };
+  /** Envoie un message à toutes les connexions ouvertes d'un joueur (messagerie). */
+  function notifyPlayer(playerId, message) {
+    for (const client of wss.clients) {
+      if (client.authed && client.playerId === playerId) send(client, message);
+    }
+  }
+
+  return { wss, manager, notifyPlayer };
 }
 
 module.exports = { attachRealtime, ACTION_NAMES };

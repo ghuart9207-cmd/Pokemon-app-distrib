@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import type { CardSeries } from '@/features/game/types';
 
 import {
+  getDeckSyncError,
   getNextDeckName,
   loadDecks,
   saveDecks,
@@ -88,6 +89,8 @@ export function useDecks() {
   return {
     isLoggedIn: playerId !== null,
     decks,
+    /** Message si les decks n'ont pas pu être enregistrés sur le serveur. */
+    syncError: getDeckSyncError(),
     addDeck,
     updateDeckContent,
     renameDeck,

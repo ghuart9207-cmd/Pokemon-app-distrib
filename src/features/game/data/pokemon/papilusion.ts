@@ -21,12 +21,12 @@ export const papilusion: PokemonCard = {
       },
 
       script: [
-        { action: 'heal', amount: 999, target: { side: 'own', who: 'chosen', count:1} },
+        { action: 'heal', amount: 999, target: { side: 'own', who: 'chosen', count:2} },
         { action: 'returnToHand', target: { side: 'own', who: 'self' } },
       ],
 
       effectText:
-        'Soignez tous les dégâts de un de vos Pokémon. Remettez ce Pokémon ainsi que les cartes Outils Pokémon lui étant attaché dans votre main, avec ses énergies.',
+        'Soignez tous les dégâts de 2 de vos Pokémon. Remettez ce Pokémon ainsi que les cartes Outils Pokémon lui étant attaché dans votre main, avec ses énergies.',
     },
 
     {

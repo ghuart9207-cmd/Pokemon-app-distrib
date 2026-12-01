@@ -29,6 +29,10 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textMuted,
   },
+  links: {
+    flexDirection: 'row',
+    gap: 14,
+  },
   link: {
     fontFamily: FONTS.button,
     fontSize: 14,

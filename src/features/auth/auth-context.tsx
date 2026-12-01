@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { ApiError, apiRequest } from './api';
 import { loadToken, saveToken } from './token-storage';
 import type { Player, RegisterInput } from './types';
+import { stopDeckSync, syncDecksWithServer } from '@/features/decks/deck-storage';
 
 type SessionResponse = { token: string; player: Player };
 
@@ -18,6 +19,8 @@ type AuthContextValue = {
   logout: () => Promise<void>;
   /** Recharge les infos du joueur depuis la base (statistiques, ELO…). */
   refreshPlayer: () => Promise<void>;
+  /** Modifie son profil (image de profil, cartes affichées). */
+  updateProfile: (changes: { avatar?: string; showcase?: string[]; scene?: string }) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -84,6 +87,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await startSession(response);
   }
 
+  // Decks du compte : récupérés sur le serveur à la connexion
+  useEffect(() => {
+    if (player && token) syncDecksWithServer(player.id, token);
+    else stopDeckSync();
+  }, [player?.id, token]);
+
   async function logout() {
     try {
       await apiRequest('/logout', { method: 'POST', token });
@@ -94,6 +103,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await saveToken(null);
     setToken(null);
     setPlayer(null);
+  }
+
+  async function updateProfile(changes: { avatar?: string; showcase?: string[]; scene?: string }) {
+    if (!token) throw new Error('Connecte-toi pour modifier ton profil.');
+    const { player: updated } = await apiRequest<{ player: Player }>('/profile', {
+      method: 'POST',
+      body: changes,
+      token,
+    });
+    setPlayer(updated);
   }
 
   async function refreshPlayer() {
@@ -109,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ player, token, isLoading, login, register, logout, refreshPlayer }}
+      value={{ player, token, isLoading, login, register, logout, refreshPlayer, updateProfile }}
     >
       {children}
     </AuthContext.Provider>

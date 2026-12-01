@@ -9,6 +9,8 @@ import { useEffect } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { AuthProvider } from '@/features/auth/auth-context';
+import { FloatingChat } from '@/features/messages/chat-window';
+import { MessagesProvider } from '@/features/messages/messages-context';
 import { OnlineProvider } from '@/features/online/online-context';
 import { COLORS, FONTS } from '@/features/ui/theme';
 import Head from 'expo-router/head'; // à côté des autres imports
@@ -61,6 +63,7 @@ export default function RootLayout() {
         <title>Pokemon Version Vincent</title>
       </Head>
       <OnlineProvider>
+        <MessagesProvider>
         <Stack
           screenOptions={{
             headerShown: false,
@@ -103,6 +106,8 @@ export default function RootLayout() {
           />
           {/* Didacticiel : flèche de retour vers le menu du didacticiel */}
           <Stack.Screen name="journal" options={backHeader('Journal de combat', '/')} />
+          <Stack.Screen name="admin" options={backHeader('Administration', '/')} />
+          <Stack.Screen name="profil" options={backHeader('Mon profil', '/')} />
           <Stack.Screen name="mode-en-ligne" options={backHeader('Jouer en ligne', '/')} />
           <Stack.Screen name="didacticiel" options={backHeader('Didacticiel', '/')} />
           <Stack.Screen name="didacticiel-base" options={backHeader('Base du jeu', '/didacticiel')} />
@@ -112,7 +117,11 @@ export default function RootLayout() {
           />
           <Stack.Screen name="didacticiel-autonomie" options={backHeader('Test en autonomie', '/didacticiel')} />
           <Stack.Screen name="didacticiel-entrainement" options={backHeader('Entraînement', '/didacticiel')} />
+          <Stack.Screen name="joueur" options={backHeader('Profil du joueur', '/')} />
         </Stack>
+        {/* Fenêtre de messages, à droite de l'écran, par-dessus les pages */}
+        <FloatingChat />
+        </MessagesProvider>
       </OnlineProvider>
     </AuthProvider>
   );

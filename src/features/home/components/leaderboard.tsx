@@ -1,9 +1,11 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useAuth } from '@/features/auth/auth-context';
-import { getAvatarSource } from '@/features/auth/avatars';
+import { AvatarImage } from '@/features/auth/components/avatar-image';
 import { fetchLeaderboard, type LeaderboardEntry } from '@/features/auth/leaderboard';
+import { useMessages } from '@/features/messages/messages-context';
 import { COLORS, FONTS } from '@/features/ui/theme';
 
 // ---------------------------------------------------------------------
@@ -20,8 +22,12 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 
 /** Classement des joueurs par ELO (menu d'accueil, à droite). */
 export function Leaderboard() {
+  const router = useRouter();
   const { player } = useAuth();
+  const { openChat } = useMessages();
   const [players, setPlayers] = useState<LeaderboardEntry[] | null>(null);
+  // joueur touché : on propose « Consulter le profil » / « Envoyer un message »
+  const [menuFor, setMenuFor] = useState<number | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -59,19 +65,57 @@ export function Leaderboard() {
         <ScrollView style={{ maxHeight: LIST_MAX_HEIGHT }}>
           {players.map((entry) => {
             const isMe = player?.id === entry.id;
-            const source = getAvatarSource(entry.avatarUrl);
+            const menuOpen = menuFor === entry.id;
             return (
-              <View key={entry.id} style={[styles.row, isMe && styles.rowMe]}>
-                <Text style={styles.rank}>{MEDALS[entry.rank - 1] ?? `${entry.rank}.`}</Text>
-                {source ? (
-                  <Image source={source as never} style={styles.avatar} resizeMode="cover" />
-                ) : (
-                  <View style={[styles.avatar, styles.avatarEmpty]} />
+              <View key={entry.id}>
+                <Pressable
+                  onPress={() =>
+                    // soi-même : directement son profil
+                    isMe ? router.push('/profil') : setMenuFor(menuOpen ? null : entry.id)
+                  }
+                  style={({ pressed }: { pressed: boolean }) => [
+                    styles.row,
+                    isMe && styles.rowMe,
+                    (pressed || menuOpen) && styles.rowPressed,
+                  ]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.rank}>{MEDALS[entry.rank - 1] ?? `${entry.rank}.`}</Text>
+                  <AvatarImage avatarUrl={entry.avatarUrl} width={AVATAR_SIZE} height={AVATAR_SIZE} />
+                  <Text style={[styles.pseudo, isMe && styles.pseudoMe]} numberOfLines={1}>
+                    {entry.pseudo}
+                  </Text>
+                  <Text style={styles.elo}>{entry.elo}</Text>
+                </Pressable>
+
+                {menuOpen && (
+                  <View style={styles.menu}>
+                    <Pressable
+                      onPress={() => {
+                        setMenuFor(null);
+                        router.push({ pathname: '/joueur', params: { id: String(entry.id) } });
+                      }}
+                      style={styles.menuButton}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.menuText}>👤 Consulter le profil</Text>
+                    </Pressable>
+                    {player ? (
+                      <Pressable
+                        onPress={() => {
+                          setMenuFor(null);
+                          openChat({ id: entry.id, pseudo: entry.pseudo, avatarUrl: entry.avatarUrl });
+                        }}
+                        style={styles.menuButton}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.menuText}>💬 Envoyer un message</Text>
+                      </Pressable>
+                    ) : (
+                      <Text style={styles.muted}>Connecte-toi pour envoyer un message.</Text>
+                    )}
+                  </View>
                 )}
-                <Text style={[styles.pseudo, isMe && styles.pseudoMe]} numberOfLines={1}>
-                  {entry.pseudo}
-                </Text>
-                <Text style={styles.elo}>{entry.elo}</Text>
               </View>
             );
           })}
@@ -103,6 +147,10 @@ const styles = {
     borderRadius: 8,
   },
   rowMe: { backgroundColor: COLORS.border },
+  rowPressed: { opacity: 0.8, backgroundColor: COLORS.border },
+  menu: { gap: 6, paddingVertical: 6, paddingHorizontal: 8 },
+  menuButton: { backgroundColor: '#444444', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 },
+  menuText: { color: 'white', fontWeight: 'bold' as const, fontSize: 14 },
   rank: { width: 30, color: COLORS.textMuted, fontFamily: FONTS.button, fontSize: 14, textAlign: 'center' as const },
   avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: 6 },
   avatarEmpty: { backgroundColor: COLORS.background },

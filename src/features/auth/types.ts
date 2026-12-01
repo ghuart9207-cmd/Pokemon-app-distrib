@@ -8,8 +8,16 @@ export type Player = {
   wins: number;
   losses: number;
   elo: number;
+  /** Meilleur ELO atteint. */
+  eloRecord?: number;
+  /** Cartes affichées sur le profil (identifiants, 15 au maximum). */
+  showcase?: string[];
+  /** Scène du profil : `bg=…&trainer=…&pokemon=…`. */
+  profileScene?: string | null;
   createdAt: string;
   email?: string | null;
+  /** Administrateur (pseudo listé dans ADMIN_PSEUDOS du serveur). */
+  isAdmin?: boolean;
 };
 
 export type RegisterInput = {

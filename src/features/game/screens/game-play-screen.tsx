@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { PokemonBoard } from '@/features/game/components/board/pokemon-board';
@@ -51,6 +52,10 @@ import { styles } from './game-play-screen.styles';
 type GamePlayScreenProps = {
   // Didacticiel : panneau d'étape à la place du message du joueur 1.
   tutorial?: TutorialPanelInfo;
+  /** Boutons en plus sous « Abandonner » (en ligne : égalité, pause). */
+  extraControls?: ReactNode;
+  /** Affiché à côté de la main du joueur local (en ligne : messages). */
+  handSide?: ReactNode;
   board: BoardState;
   currentPlayer: Player;
   gameOver: boolean;
@@ -166,6 +171,14 @@ onChooseOptionalBonusDamage: (useBonus: boolean) => void;
 onChooseOwnBenchDamageTarget: (cellName: string) => void;
 };
 
+
+/** Main du joueur + ce qui s'affiche à côté (messages en ligne). */
+const handRowStyle = { flexDirection: 'row' as const, alignItems: 'stretch' as const, gap: 12 };
+/** Avec les messages à côté : la main garde sa largeur habituelle (carte joueur + 700 px de cartes)… */
+const handWithSideStyle = { flexBasis: 940, flexGrow: 0, flexShrink: 1, minWidth: 0 };
+/** …et les messages prennent toute la place libre à droite. */
+const handSideStyle = { flex: 1, minWidth: 260 };
+
 export function GamePlayScreen(props: GamePlayScreenProps) {
   const pendingOptionalDamage = props.pendingOptionalBonusDamageChoice;
 
@@ -229,19 +242,24 @@ const dragonPokemon = dragonChoice
       </View>
 
       <Text style={styles.info}>Pose : B1 à B4 • Retraite : B → A</Text>
-      <PlayerHandArea
-        player={1}
-        hand={props.player1Hand}
-        damage={props.player1Damage}
-        status={props.player1Status}
-        currentPlayer={props.currentPlayer}
-        selectedCard={props.selectedCard}
-        selectedTrainerCard={props.selectedTrainerCard}
-        selectedTrainerOwner={props.selectedTrainerOwner}
-        selectable={props.canSelectPlayerTarget(1)}
-        onTargetPress={props.onTargetPress}
-        onHandCardPress={props.onHandCardPress}
-      />
+      <View style={handRowStyle}>
+        <View style={props.localPlayer === 1 && props.handSide ? handWithSideStyle : { flex: 1 }}>
+          <PlayerHandArea
+            player={1}
+            hand={props.player1Hand}
+            damage={props.player1Damage}
+            status={props.player1Status}
+            currentPlayer={props.currentPlayer}
+            selectedCard={props.selectedCard}
+            selectedTrainerCard={props.selectedTrainerCard}
+            selectedTrainerOwner={props.selectedTrainerOwner}
+            selectable={props.canSelectPlayerTarget(1)}
+            onTargetPress={props.onTargetPress}
+            onHandCardPress={props.onHandCardPress}
+          />
+        </View>
+        {props.localPlayer === 1 && props.handSide && <View style={handSideStyle}>{props.handSide}</View>}
+      </View>
       <DiscardPanel
         player={1}
         cards={props.player1Discard}
@@ -464,19 +482,24 @@ onActivateTalent={props.onActivateTalent}
         energies={props.player2DiscardEnergies}
         onToggle={props.onToggleDiscard}
       />
-      <PlayerHandArea
-        player={2}
-        hand={props.player2Hand}
-        damage={props.player2Damage}
-        status={props.player2Status}
-        currentPlayer={props.currentPlayer}
-        selectedCard={props.selectedCard}
-        selectedTrainerCard={props.selectedTrainerCard}
-        selectedTrainerOwner={props.selectedTrainerOwner}
-        selectable={props.canSelectPlayerTarget(2)}
-        onTargetPress={props.onTargetPress}
-        onHandCardPress={props.onHandCardPress}
-      />
+      <View style={handRowStyle}>
+        <View style={props.localPlayer === 2 && props.handSide ? handWithSideStyle : { flex: 1 }}>
+          <PlayerHandArea
+            player={2}
+            hand={props.player2Hand}
+            damage={props.player2Damage}
+            status={props.player2Status}
+            currentPlayer={props.currentPlayer}
+            selectedCard={props.selectedCard}
+            selectedTrainerCard={props.selectedTrainerCard}
+            selectedTrainerOwner={props.selectedTrainerOwner}
+            selectable={props.canSelectPlayerTarget(2)}
+            onTargetPress={props.onTargetPress}
+            onHandCardPress={props.onHandCardPress}
+          />
+        </View>
+        {props.localPlayer === 2 && props.handSide && <View style={handSideStyle}>{props.handSide}</View>}
+      </View>
 
       {!props.gameOver && (
         <Pressable onPress={props.onEndTurn} style={styles.endTurnButton}>
@@ -494,6 +517,7 @@ onActivateTalent={props.onActivateTalent}
           onForfeit={props.onForfeit}
         />
       )}
+      {!props.gameOver && props.extraControls}
       <Pressable onPress={props.onRestartSameCards} style={styles.restartButton}>
         <Text style={styles.restartButtonText}>🔄 RECOMMENCER AVEC LES MÊMES CARTES</Text>
       </Pressable>

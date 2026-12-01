@@ -1,19 +1,20 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { COLORS } from '@/features/ui/theme';
 
 import { getAvatarSource } from '../avatars';
+import { AvatarImage } from './avatar-image';
 
 type PlayerAvatarProps = {
   avatarUrl: string | null | undefined;
-  /** Largeur en px ; la hauteur suit le format d'une carte (5 : 7). */
+  /** Taille en px (image carrée). */
   width?: number;
 };
 
-/** Image de profil au format carte, ou un point d'interrogation si elle est introuvable. */
+/** Image de profil carrée, ou un point d'interrogation si elle est introuvable. */
 export function PlayerAvatar({ avatarUrl, width = 48 }: PlayerAvatarProps) {
   const source = getAvatarSource(avatarUrl);
-  const size = { width, height: Math.round(width * 1.4) };
+  const size = { width, height: width };
 
   if (!source) {
     return (
@@ -23,13 +24,11 @@ export function PlayerAvatar({ avatarUrl, width = 48 }: PlayerAvatarProps) {
     );
   }
 
-  return <Image source={source} style={[styles.image, size]} resizeMode="contain" />;
+  // avec le réglage choisi par le joueur (zoom, décalage)
+  return <AvatarImage avatarUrl={avatarUrl} width={size.width} height={size.height} />;
 }
 
 const styles = StyleSheet.create({
-  image: {
-    borderRadius: 6,
-  },
   placeholder: {
     alignItems: 'center',
     justifyContent: 'center',

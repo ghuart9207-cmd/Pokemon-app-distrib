@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS players (
   wins           INT UNSIGNED  NOT NULL DEFAULT 0,
   losses         INT UNSIGNED  NOT NULL DEFAULT 0,
   elo            INT UNSIGNED  NOT NULL DEFAULT 100,           -- classement des joueurs
+  elo_record     INT UNSIGNED  NOT NULL DEFAULT 0,             -- meilleur ELO atteint
+  showcase_cards TEXT          NULL,                           -- cartes affichées sur le profil (JSON, 15 max)
+  profile_scene  VARCHAR(160)  NULL,                           -- scène du profil (fond, dresseur, Pokémon)
 
   -- Gestion du compte
   is_active      BOOLEAN       NOT NULL DEFAULT TRUE,          -- FALSE = compte désactivé / banni
@@ -146,3 +149,32 @@ CREATE TABLE IF NOT EXISTS matches (
 --  INSERT INTO players (pseudo, email, password_hash, avatar_url)
 --  VALUES ('Sacha', 'sacha@example.com', '<hash bcrypt généré par le serveur>', 'avatars/pikachu.png');
 -- -----------------------------------------------------------------------------
+
+-- =====================================================================
+-- MESSAGES PRIVÉS entre joueurs (créée aussi automatiquement par le serveur)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS messages (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  sender_id     INT UNSIGNED NOT NULL,
+  recipient_id  INT UNSIGNED NOT NULL,
+  body          VARCHAR(500) NOT NULL,
+  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  read_at       TIMESTAMP    NULL,
+  PRIMARY KEY (id),
+  KEY idx_messages_pair (sender_id, recipient_id),
+  KEY idx_messages_recipient (recipient_id, read_at),
+  CONSTRAINT fk_messages_sender FOREIGN KEY (sender_id) REFERENCES players (id) ON DELETE CASCADE,
+  CONSTRAINT fk_messages_recipient FOREIGN KEY (recipient_id) REFERENCES players (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- DECKS des joueurs : toute la liste en JSON, une ligne par joueur
+-- (créée aussi automatiquement par le serveur ; les tables decks / deck_cards ne servent plus)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS player_decks (
+  player_id   INT UNSIGNED NOT NULL,
+  decks_json  MEDIUMTEXT   NOT NULL,
+  updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (player_id),
+  CONSTRAINT fk_player_decks_player FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

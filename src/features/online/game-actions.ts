@@ -181,6 +181,13 @@ export function applyAction(action: OnlineAction, game: GameApi): void {
       return game.finishEnergyGather();
     case 'energyGatherSelect':
       return game.selectEnergyGatherEnergy(first as Parameters<GameApi['selectEnergyGatherEnergy']>[0]);
+    case 'agreeDraw':
+      // égalité acceptée par les deux joueurs (ajoutée par le serveur)
+      if (game.gameOver) return;
+      game.setAgreedDraw(true);
+      game.setGameOver(true);
+      game.setMessage('🤝 Les deux joueurs ont accepté une égalité.');
+      return;
     case 'forfeit':
       // Seul le joueur lui-même peut abandonner : on utilise le siège de l'envoyeur.
       return game.forfeitGame(action.from);
@@ -278,6 +285,8 @@ export function getCellPressOwner(game: GameApi): Seat | null {
 export function getWinner(game: GameApi): 0 | 1 | 2 {
   // Abandon : l'autre joueur gagne.
   if (game.forfeitedPlayer) return game.forfeitedPlayer === 1 ? 2 : 1;
+  // Égalité acceptée
+  if (game.agreedDraw) return 0;
 
   if (game.player1Damage < game.player2Damage) return 1;
   if (game.player2Damage < game.player1Damage) return 2;

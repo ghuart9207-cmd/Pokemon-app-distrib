@@ -22,7 +22,10 @@ import { styles } from './lobby-screen.styles';
 export default function LobbyScreen() {
   const router = useRouter();
   const { player } = useAuth();
-  const { room, error, createRoom, joinRoom, leaveRoom, clearError } = useOnline();
+  const { room, error, createRoom, joinRoom, leaveRoom, clearError, log, meta } = useOnline();
+  // Partie commencée et pas finie : la quitter = abandon
+  const gameInProgress = log.length > 0 && !meta?.finished;
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
 
   // Série choisie avant d'arriver ici (écran « Choisis la série »).
   const { serie, mode } = useLocalSearchParams<{ serie?: string; mode?: string }>();
@@ -88,6 +91,11 @@ export default function LobbyScreen() {
   }
 
   function handleLeave() {
+    if (gameInProgress && !confirmingLeave) {
+      setConfirmingLeave(true);
+      return;
+    }
+    setConfirmingLeave(false);
     setIsWaitingForOpponent(false);
     leaveRoom();
   }
@@ -136,8 +144,28 @@ export default function LobbyScreen() {
                 onPress={handleLeave}
                 accessibilityRole="button"
               >
-                <Text style={styles.secondaryText}>Quitter cette partie</Text>
+                <Text style={styles.secondaryText}>
+                  {confirmingLeave
+                    ? 'Oui, quitter et abandonner'
+                    : gameInProgress
+                      ? 'Quitter cette partie (abandon)'
+                      : 'Quitter cette partie'}
+                </Text>
               </Pressable>
+              {confirmingLeave && (
+                <>
+                  <Text style={styles.text}>
+                    La partie est en cours : la quitter compte comme un abandon (ton adversaire gagne).
+                  </Text>
+                  <Pressable
+                    style={styles.secondaryButton}
+                    onPress={() => setConfirmingLeave(false)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.secondaryText}>Non, rester</Text>
+                  </Pressable>
+                </>
+              )}
             </>
           ) : (
             <>
