@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native';
 
 import { useAuth } from '@/features/auth/auth-context';
 import { PlayerAvatar } from '@/features/auth/components/player-avatar';
-import { useMessages } from '@/features/messages/messages-context';
 
 import { styles } from './account-bar.styles';
 
@@ -11,7 +10,6 @@ import { styles } from './account-bar.styles';
 export function AccountBar() {
   const router = useRouter();
   const { player, isLoading, logout } = useAuth();
-  const { openChat, unreadTotal } = useMessages();
 
   if (isLoading) {
     return <View style={styles.bar} />;
@@ -39,17 +37,13 @@ export function AccountBar() {
           <Text style={styles.stats}>
             {player.wins} V · {player.losses} D · ELO {player.elo}
           </Text>
+          {/* la messagerie est maintenant un panneau à gauche de l'accueil */}
           <View style={styles.links}>
-            <Pressable onPress={() => openChat()} accessibilityRole="button">
-              <Text style={styles.link}>
-                💬 Messages{unreadTotal > 0 ? ` (${unreadTotal})` : ''}
-              </Text>
+            <Pressable onPress={logout} accessibilityRole="button">
+              <Text style={styles.link}>Se déconnecter</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/profil')} accessibilityRole="button">
               <Text style={styles.link}>✏️ Modifier mon profil</Text>
-            </Pressable>
-            <Pressable onPress={logout} accessibilityRole="button">
-              <Text style={styles.link}>Se déconnecter</Text>
             </Pressable>
           </View>
         </View>

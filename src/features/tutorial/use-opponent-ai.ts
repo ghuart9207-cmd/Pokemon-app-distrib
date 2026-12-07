@@ -112,7 +112,7 @@ export function useOpponentAI(rawGame: GameApi, enabled: boolean) {
     if (script && (script.chooser ?? script.player) === 2) {
       if (script.stage === 'optional') game.answerScriptOptional(true);
       else if (script.stage === 'card') game.answerScriptCard(game.scriptCardChoices?.length ? 0 : -1);
-      else if (script.stage === 'attack') game.answerScriptCard(0);
+      else if (script.stage === 'attack' || script.stage === 'choice' || script.stage === 'evolution') game.answerScriptCard(0);
       else if (script.stage === 'target' || script.stage === 'destination') clickNext(game, memory, ALL_CELLS);
       return true;
     }

@@ -1,3 +1,5 @@
+import { getPokemonCards } from './pokemon-cards';
+import { getScriptModifierTotal } from './script-modifiers';
 import type {
   CardVariant,
   EnergyType,
@@ -25,6 +27,11 @@ export function getKOPenalty(stage: Stage, variant: CardVariant) {
   }
 }
 
+/** Dégâts mortels d'un Pokémon en jeu : ceux de son stade + les effets `koPenalty` en cours. */
+export function getPokemonKOPenalty(pokemon: PokemonInPlay) {
+  return Math.max(0, getKOPenalty(pokemon.card.stage, pokemon.card.variant) + getScriptModifierTotal(pokemon, 'koPenalty'));
+}
+
 export function getKnockoutConsequences(pokemon: PokemonInPlay[]): {
   penalty: number;
   discardedCards: GameCard[];
@@ -33,11 +40,11 @@ export function getKnockoutConsequences(pokemon: PokemonInPlay[]): {
   return {
     penalty: pokemon.reduce(
       (total, knockedOut) =>
-        total + getKOPenalty(knockedOut.card.stage, knockedOut.card.variant),
+        total + getPokemonKOPenalty(knockedOut),
       0
     ),
     discardedCards: pokemon.flatMap((knockedOut) => [
-      knockedOut.card,
+      ...getPokemonCards(knockedOut),
       ...(knockedOut.attachedTool ? [knockedOut.attachedTool] : []),
     ]),
     discardedEnergies: pokemon.flatMap((knockedOut) => knockedOut.energies),

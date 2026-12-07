@@ -2,7 +2,7 @@ import type { PokemonCard } from '@/features/game/types';
 
 export const bacabouh: PokemonCard = {
   id: 'bacabouh-001',          // unique dans tout le jeu
-  name: 'Bcabouh',
+  name: 'Bacabouh',
   stage: 'base',                // 'base' | 'niveau1' | 'niveau2' | 'mega_ex'
   variant: 'normal',            // 'normal' | 'ex' | 'gx'
   type: 'psy',                  // electrique, feu, eau, plante, psy, combat,

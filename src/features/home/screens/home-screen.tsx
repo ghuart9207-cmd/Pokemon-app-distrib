@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { AccountBar } from '../components/account-bar';
 import { Leaderboard } from '../components/leaderboard';
 import { MatchHistoryButton } from '../components/match-history-button';
+import { MessagesPanel } from '../components/messages-panel';
 import { OnlinePlayers } from '../components/online-players';
 import { styles } from './home-screen.styles';
 
@@ -73,6 +74,7 @@ export default function HomeScreen() {
         </Text>
 
         {!playersOnSide && <OnlinePlayers />}
+        {!playersOnSide && <MessagesPanel />}
         {!playersOnSide && <MatchHistoryButton />}
 
         <View style={styles.buttons}>
@@ -120,6 +122,20 @@ export default function HomeScreen() {
           >
             <Text style={styles.onlineText}>🎓 Didacticiel</Text>
           </Pressable>
+
+          {/* Administration : seulement pour les pseudos de ADMIN_PSEUDOS (server/.env) */}
+          {player?.isAdmin && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.onlineButton,
+                pressed && styles.onlineButtonPressed,
+              ]}
+              onPress={() => router.push('/admin')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.onlineText}>🛠️ Administration</Text>
+            </Pressable>
+          )}
         </View>
 
         {!rankingOnSide && <Leaderboard />}
@@ -129,6 +145,7 @@ export default function HomeScreen() {
       {playersOnSide && (
         <View style={styles.sidePlayers} pointerEvents="box-none">
           <OnlinePlayers />
+          <MessagesPanel />
           <MatchHistoryButton />
         </View>
       )}

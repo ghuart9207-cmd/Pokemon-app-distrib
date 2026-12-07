@@ -1,4 +1,5 @@
-import { getKOPenalty, getPokemonMaxHp } from '@/features/game/rules';
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
+import { getPokemonKOPenalty, getPokemonMaxHp } from '@/features/game/rules';
 import type { BoardState } from '@/features/game/types';
 import type { CellPressContext } from './cell-press-context';
 
@@ -130,8 +131,8 @@ export function handleDamageCounterMove(
   }
 
   if (knockedOut) {
-    const penalty = getKOPenalty(to.card.stage, to.card.variant);
-    const discarded = [to.card, ...(to.attachedTool ? [to.attachedTool] : [])];
+    const penalty = getPokemonKOPenalty(to);
+    const discarded = [...getPokemonCards(to), ...(to.attachedTool ? [to.attachedTool] : [])];
 
     prepareKOEnergyMove(to, nextBoard);
 
@@ -152,7 +153,7 @@ export function handleDamageCounterMove(
   setMessage(
     `${talentName} : un marqueur de dégâts passe de ${from.card.name} à ${to.card.name}.` +
       (knockedOut
-        ? ` ${to.card.name} est K.O. ! Le joueur ${to.owner} reçoit +${getKOPenalty(to.card.stage, to.card.variant)} dégâts.`
+        ? ` ${to.card.name} est K.O. ! Le joueur ${to.owner} reçoit +${getPokemonKOPenalty(to)} dégâts.`
         : '')
   );
 

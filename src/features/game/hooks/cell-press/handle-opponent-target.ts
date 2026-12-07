@@ -1,6 +1,7 @@
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import { getTalentDamageReduction } from '@/features/game/rules';
 import {
-  getKOPenalty,
+  getPokemonKOPenalty,
   getPokemonMaxHp,
   getRetaliationDamage,
   getCoinCheckForTarget,
@@ -182,9 +183,9 @@ const pendingDamage = protectedFromDamage
     }
 
     // L'attaquant est K.O.
-    const penalty = getKOPenalty(attackerNow.card.stage, attackerNow.card.variant);
+    const penalty = getPokemonKOPenalty(attackerNow);
     const discarded = [
-      attackerNow.card,
+      ...getPokemonCards(attackerNow),
       ...(attackerNow.attachedTool ? [attackerNow.attachedTool] : []),
     ];
 
@@ -244,7 +245,7 @@ const pendingDamage = protectedFromDamage
     // K.O. NORMAL
     // =================================
 
-    const penalty = getKOPenalty(target.card.stage, target.card.variant);
+    const penalty = getPokemonKOPenalty(target);
 
     updatedBoard[cellName] = null;
 
@@ -255,13 +256,13 @@ const pendingDamage = protectedFromDamage
 
       setPlayer1DiscardEnergies((discard) => [...discard, ...target.energies]);
 
-      setPlayer1Discard((discard) => [...discard, target.card]);
+      setPlayer1Discard((discard) => [...discard, ...getPokemonCards(target)]);
     } else {
       setPlayer2Damage((damage) => damage + penalty);
 
       setPlayer2DiscardEnergies((discard) => [...discard, ...target.energies]);
 
-      setPlayer2Discard((discard) => [...discard, target.card]);
+      setPlayer2Discard((discard) => [...discard, ...getPokemonCards(target)]);
     }
 
     const koRetaliationText = applyRetaliation(updatedBoard);

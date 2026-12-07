@@ -1,3 +1,4 @@
+import { AttackCost, EnergyList, EnergySymbol } from '@/features/game/components/cards/energy-symbols';
 import { Image, Text, View } from 'react-native';
 
 import type { PokemonCard } from '@/features/game/types';
@@ -29,7 +30,9 @@ export function PokemonHandCard({ card }: PokemonHandCardProps) {
     >
       <View style={[sharedStyles.miniCardHeader, { backgroundColor: colors.header }]}>
         <View style={sharedStyles.miniCardHeaderLeft}>
-          <Text style={sharedStyles.miniCardStageBadge}>{getStageName(card.stage)}</Text>
+          <Text style={sharedStyles.miniCardStageBadge}>
+            {getStageName(card.stage)}
+          </Text>
           <View style={sharedStyles.miniCardNameRow}>
             <Text style={sharedStyles.miniCardName} numberOfLines={1}>
               {card.variant === 'gx' ? card.name.replace(/\s*-?\s*gx$/i, '') : card.name}
@@ -79,7 +82,7 @@ export function PokemonHandCard({ card }: PokemonHandCardProps) {
           <View key={`${attack.name}-${index}`} style={sharedStyles.miniAttackBlock}>
             <View style={sharedStyles.miniAttackRow}>
               <Text style={sharedStyles.miniAttackName} numberOfLines={1}>
-                {formatAttackCost(attack)} {attack.name}
+                <AttackCost attack={attack} /> {attack.name}
               </Text>
               <Text style={sharedStyles.miniAttackDamage}>{attack.damage}</Text>
             </View>
@@ -91,8 +94,8 @@ export function PokemonHandCard({ card }: PokemonHandCardProps) {
       </View>
 
       <View style={sharedStyles.miniCardBottom}>
-        <Text style={sharedStyles.miniCardEnergy}>Type : {getTypeIcon(card.type)}</Text>
-        <Text style={sharedStyles.miniCardRetreat}>Retraite : ◇{card.retreatCost}</Text>
+        <Text style={sharedStyles.miniCardEnergy}>Type : <EnergySymbol type={card.type} /></Text>
+        <Text style={sharedStyles.miniCardRetreat}>Retraite : <EnergySymbol type="incolore" />{card.retreatCost}</Text>
       </View>
     </View>
   );

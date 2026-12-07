@@ -1,3 +1,4 @@
+import { EnergySymbol } from '@/features/game/components/cards/energy-symbols';
 import { Pressable, Text } from 'react-native';
 
 import type { EnergyType, GameCard, Player } from '@/features/game/types';
@@ -34,7 +35,7 @@ export function DiscardPanel({ player, cards, energies, onToggle }: DiscardPanel
       </Text>
       {energyCounts.map(([energy, count]) => (
         <Text key={`energy-j${player}-${energy}`} style={styles.discardCard}>
-          {count} × {getTypeIcon(energy)} Énergie {energy}
+          {count} × <EnergySymbol type={energy} /> Énergie {energy}
         </Text>
       ))}
       {cards.length > 0 && (

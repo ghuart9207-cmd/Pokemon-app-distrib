@@ -5,6 +5,7 @@ export const necrozmacouchantgx: PokemonCard = {
   name: 'Necrozma Couchant GX',
   stage: 'base',
   variant: 'gx',
+  ultraChimere: true,
   type: 'metal',
   maxHp: 190,
   retreatCost: 3,

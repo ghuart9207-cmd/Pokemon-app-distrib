@@ -1,3 +1,4 @@
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import { superRappel } from '@/features/game/data';
 import {
   describeTrainerTarget,
@@ -7,7 +8,7 @@ import {
 import {
   addTrainerCoinConstraint,
   consumeCoinConstraint,
-  getKOPenalty,
+  getPokemonKOPenalty,
   isAllCoinSide,
   isPokemonCard,
   isPlayerScriptPrevented,
@@ -652,7 +653,7 @@ export function useGameCoinFlow({
       // PILE : K.O. NORMAL
       // -----------------------------
       else {
-        const penalty = getKOPenalty(pokemon.card.stage, pokemon.card.variant);
+        const penalty = getPokemonKOPenalty(pokemon);
 
         setBoard((previousBoard) => ({
           ...previousBoard,
@@ -668,7 +669,7 @@ export function useGameCoinFlow({
           setPlayer1Discard((discard) => [
             ...discard,
 
-            pokemon.card,
+            ...getPokemonCards(pokemon),
 
             ...(pokemon.attachedTool ? [pokemon.attachedTool] : []),
           ]);
@@ -680,7 +681,7 @@ export function useGameCoinFlow({
           setPlayer2Discard((discard) => [
             ...discard,
 
-            pokemon.card,
+            ...getPokemonCards(pokemon),
 
             ...(pokemon.attachedTool ? [pokemon.attachedTool] : []),
           ]);

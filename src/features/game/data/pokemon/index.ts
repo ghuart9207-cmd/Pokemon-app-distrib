@@ -24,13 +24,13 @@ export * from './dracaufeu-gx';
 export * from './elekable';
 export * from './elektek';
 export * from './farfuret';
-export * from './feuillajou';
+
 export * from './feuiloutan';
 export * from './feunardalola';
-export * from './flamajou';
+
 export * from './flamoutan';
 export * from './florizarre-tcg';
-export * from './flotajou';
+
 export * from './flotoutan';
 export * from './frison';
 export * from './gardevoirgx';
