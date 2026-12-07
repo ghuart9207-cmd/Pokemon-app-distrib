@@ -27,6 +27,8 @@ export type SavedDeck = {
 
 const STORAGE_PREFIX = 'pokemon-version-vincent-decks-';
 const MIGRATED_PREFIX = 'pokemon-version-vincent-decks-envoyes-';
+// Copie de secours des decks de ce navigateur, faite avant chaque remplacement par ceux du serveur.
+const BACKUP_PREFIX = 'pokemon-version-vincent-decks-secours-';
 
 // Sur mobile, les decks ne sont gardés qu'en mémoire (comme le jeton de connexion).
 const memoryDecks: Record<string, SavedDeck[]> = {};
@@ -78,7 +80,30 @@ export function getDeckSyncError() {
   return syncError;
 }
 
-function pushToServer(playerId: number) {
+/** Garde une copie de secours des decks locaux (si la liste n'est pas vide). */
+function backupLocal(playerId: number) {
+  if (Platform.OS !== 'web') return;
+  const local = loadDecks(playerId);
+  if (local.length === 0) return;
+  try {
+    window.localStorage.setItem(`${BACKUP_PREFIX}${playerId}`, JSON.stringify(local));
+  } catch {
+    // tant pis
+  }
+}
+
+/** Decks de la copie de secours de ce navigateur (pour les récupérer). */
+export function loadBackupDecks(playerId: number): SavedDeck[] {
+  if (Platform.OS !== 'web') return [];
+  try {
+    const raw = window.localStorage.getItem(`${BACKUP_PREFIX}${playerId}`);
+    return raw ? (JSON.parse(raw) as SavedDeck[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function pushToServer(playerId: number, onSuccess?: () => void) {
   if (!syncToken || syncPlayerId !== playerId) return;
   if (!syncReady) {
     changedBeforeReady = true;
@@ -91,6 +116,7 @@ function pushToServer(playerId: number) {
     apiRequest('/decks', { method: 'POST', body: { decks: loadDecks(playerId) }, token })
       .then(() => {
         syncError = null;
+        onSuccess?.();
       })
       .catch((error: Error) => {
         syncError = `Decks non enregistrés sur le serveur : ${error.message}`;
@@ -129,11 +155,16 @@ export async function syncDecksWithServer(playerId: number, token: string) {
   syncPlayerId = playerId;
   syncReady = false;
   try {
-    const { decks: serverDecks } = await apiRequest<{ decks: SavedDeck[]; saved: boolean }>('/decks', { token });
+    const { decks: serverDecks, saved } = await apiRequest<{ decks: SavedDeck[]; saved: boolean }>('/decks', {
+      token,
+    });
     if (syncPlayerId !== playerId) return;
 
     syncReady = true;
-    if (!wasMigrated(playerId) || changedBeforeReady) {
+    // Ajouter les decks de ce navigateur à ceux du compte :
+    // la 1re fois ici, si on a modifié pendant le chargement,
+    // ou si le serveur n'a encore RIEN enregistré pour ce compte (jamais on n'efface alors).
+    if (!wasMigrated(playerId) || changedBeforeReady || !saved) {
       changedBeforeReady = false;
       const local = loadDecks(playerId);
       const merged = [...serverDecks];
@@ -141,11 +172,16 @@ export async function syncDecksWithServer(playerId: number, token: string) {
         if (!merged.some((existing) => existing.id === deck.id)) merged.push(deck);
       }
       writeLocal(playerId, merged);
-      markMigrated(playerId);
-      if (merged.length !== serverDecks.length) pushToServer(playerId);
+      if (merged.length !== serverDecks.length || !saved) {
+        // « envoyé » seulement une fois que le serveur a bien reçu les decks
+        pushToServer(playerId, () => markMigrated(playerId));
+      } else {
+        markMigrated(playerId);
+      }
       return;
     }
 
+    backupLocal(playerId);
     writeLocal(playerId, serverDecks);
     syncError = null;
   } catch (error) {

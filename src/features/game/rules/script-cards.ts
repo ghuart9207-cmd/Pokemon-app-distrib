@@ -33,12 +33,14 @@ export function matchesCardFilter(card: GameCard, filter: ScriptCardFilter | und
     return false;
   }
 
-  const pokemonOnly = filter.pokemonTypes?.length || filter.stages?.length || filter.variants?.length;
+  const pokemonOnly =
+    filter.pokemonTypes?.length || filter.stages?.length || filter.variants?.length || filter.ultraChimere !== undefined;
   if (pokemonOnly) {
     if (!isPokemonCard(card)) return false;
     if (filter.pokemonTypes?.length && !filter.pokemonTypes.includes(card.type)) return false;
     if (filter.stages?.length && !filter.stages.includes(card.stage)) return false;
     if (filter.variants?.length && !filter.variants.includes(card.variant)) return false;
+    if (filter.ultraChimere !== undefined && Boolean(card.ultraChimere) !== filter.ultraChimere) return false;
   }
 
   return true;
@@ -60,6 +62,7 @@ export function matchesSummonFilter(card: PokemonCard, filter: ScriptPokemonFilt
   if (filter.pokemonTypes?.length && !filter.pokemonTypes.includes(card.type)) return false;
   if (filter.stages?.length && !filter.stages.includes(card.stage)) return false;
   if (filter.variants?.length && !filter.variants.includes(card.variant)) return false;
+  if (filter.ultraChimere !== undefined && Boolean(card.ultraChimere) !== filter.ultraChimere) return false;
   if (filter.names?.length && !filter.names.some((name) => normalize(card.name).startsWith(normalize(name)))) {
     return false;
   }

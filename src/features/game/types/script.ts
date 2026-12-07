@@ -56,6 +56,17 @@ export type ScriptAction =
   | 'moveDamage'
   // fait apparaître le Pokémon `pokemonName` sur une case vide (`invocation: false` = Pokémon normal)
   | 'summon'
+  // fait évoluer le Pokémon `target` en `pokemonName` (garde ses dégâts, Énergies, Outil et
+  // effets ; ses états spéciaux disparaissent). Avec `pokemon` (filtre) au lieu de `pokemonName` :
+  // le joueur choisit l'évolution parmi les Pokémon de la série qui correspondent.
+  // S'il est mis K.O., toutes ses cartes (avant et après évolution) vont à la défausse.
+  | 'evolve'
+  // le Pokémon `target` (en général `who: 'self'`) peut attaquer une 2e fois ce tour-ci
+  // (une seule fois par tour, même si l'attaque recommence)
+  | 'attackAgain'
+  // le joueur choisit une des `options` (boutons) ; `amount` = nombre de choix (défaut 1),
+  // le joueur peut s'arrêter avant avec « Terminer »
+  | 'choose'
   // remet le Pokémon `target` dans la main de son joueur (avec son Outil ; Énergies à la défausse)
   | 'returnToHand'
   // défausse l'Outil du Pokémon `target`
@@ -83,6 +94,9 @@ export type ScriptAction =
   | 'burnDamage'
   // peut battre en retraite même Endormi ou Paralysé
   | 'retreatDespiteConditions'
+  // s'il est mis K.O. pendant la durée de l'effet, son joueur subit `amount` dégâts mortels EN PLUS
+  // (ex : 150, avec duration: 'ownNextTurn' = pendant votre prochain tour)
+  | 'koPenalty'
   // déclencheur : quand ce Pokémon est joué (posé, évolué, invoqué), lance `script`
   // (à mettre dans un talent passif, avec target: { who: 'self' })
   | 'whenPlayed'
@@ -138,7 +152,11 @@ export type ScriptCount = {
     // dégâts infligés par CETTE attaque au Pokémon visé (dans le script d'une attaque)
     | 'damageDealt'
     // Pokémon mis K.O. (`turn` = quel tour, `side`, `filter`)
-    | 'knockedOut';
+    | 'knockedOut'
+    // manche en cours (1 = premier tour de la partie, celui du joueur qui commence)
+    | 'round'
+    // numéro du tour du joueur qui joue la carte (1 = SON premier tour, qu'il commence ou non)
+    | 'turn';
   // 'own' (par défaut), 'opponent' ou 'both'
   side?: 'own' | 'opponent' | 'both';
   // 'all' (par défaut), 'self' (ce Pokémon) ou 'active' (l'actif de la colonne)
@@ -155,6 +173,8 @@ export type ScriptPokemonFilter = {
   pokemonTypes?: EnergyType[];
   stages?: TrainerTargetFilter['stages'];
   variants?: TrainerTargetFilter['variants'];
+  // true : seulement les Ultra-Chimères ; false : seulement les autres
+  ultraChimere?: boolean;
   // début du nom
   names?: string[];
   // PV max au plus / au moins
@@ -170,6 +190,8 @@ export type ScriptCardFilter = {
   pokemonTypes?: EnergyType[];
   stages?: TrainerTargetFilter['stages'];
   variants?: TrainerTargetFilter['variants'];
+  // true : seulement les Ultra-Chimères ; false : seulement les autres
+  ultraChimere?: boolean;
   // début du nom de la carte
   names?: string[];
 };
@@ -215,6 +237,7 @@ export type ScriptModifier = {
     | 'poisonDamage'
     | 'burnDamage'
     | 'retreatDespiteConditions'
+    | 'koPenalty'
     | 'whenPlayed';
   amount?: number;
   against?: ScriptImmunity[];
@@ -313,6 +336,8 @@ export type ScriptBlock = {
   to?: ScriptTarget;
   // summon : nom du Pokémon qui apparaît
   pokemonName?: string;
+  // action 'choose' : les choix proposés (chaque choix = un petit script)
+  options?: { label: string; script: ScriptBlock[] }[];
   // summon : OU un Pokémon au choix parmi ceux qui respectent ces contraintes
   pokemon?: ScriptPokemonFilter;
   // summon : ce qu'on invoque : 'pokemon' (par défaut, sur le plateau), ou une carte Dresseur
@@ -358,7 +383,9 @@ export type PendingScript = {
   // run : à traiter ; optional : attend OUI / NON ; coin : attend la pièce ; target : attend un clic
   // 'destination' : choix de la case d'arrivée ; 'card' : choix d'une carte de la défausse
   // 'attack' : choix d'une attaque du Pokémon ciblé (blockAttack)
-  stage: 'run' | 'optional' | 'coin' | 'target' | 'destination' | 'card' | 'attack';
+  stage: 'run' | 'optional' | 'coin' | 'target' | 'destination' | 'card' | 'attack' | 'choice' | 'evolution';
+  // evolve avec `pokemon` : nom du Pokémon choisi pour l'évolution
+  chosenEvolution?: string | null;
   optionalAnswer?: boolean;
   coinKey?: string;
   coinResult?: CoinSide[] | null;

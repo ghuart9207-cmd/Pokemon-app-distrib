@@ -33,7 +33,7 @@ Ordre de traitement d'un bloc : **if → OUI/NON → pièces → per → cibles 
 `retreatCost`, `maxHp`, `resistance`, `boost`, `immunity`, `prevent`, `whenDamaged`,
 `switch`, `moveEnergy`, `moveDamage`, `summon`, `returnToHand`, `discardTool`, `returnTool`, `recoverCards`,
 `blockAttack`, `attackDamage`, `attackFails`, `attackIgnoresReductions`,
-`poisonDamage`, `burnDamage`, `retreatDespiteConditions`, `whenPlayed`, `swapDamage`, `endTurn`.
+`poisonDamage`, `burnDamage`, `retreatDespiteConditions`, `koPenalty`, `whenPlayed`, `swapDamage`, `endTurn`.
 
 **Tout ce qu'on peut compter** (`per` et `if`) : `discard`, `discardEnergy`, `hand`, `pokemon`, `energy`, `damageCounters`, `tools`, `retreatCost`, `conditions`, `damageDealt`, `knockedOut`.
 
@@ -257,6 +257,7 @@ pour une certaine **durée**. Les effets en cours s'affichent dans le panneau du
 | Immunité | `action: 'immunity', against: ['damage']` (voir plus bas) |
 | Empêcher | `action: 'prevent', prevent: ['attack']` (voir plus bas) |
 | Si ce Pokémon subit des dégâts | `action: 'whenDamaged', script: [ /* blocs */ ]` (voir plus bas) |
+| Dégâts mortels en plus s'il est mis K.O. | `action: 'koPenalty', amount: 150` (par défaut : Pokémon adverses ; `-20` = 20 de moins). Marche quelle que soit la façon dont il est mis K.O. (attaque, Poison, marqueurs…) |
 
 ### Durée (`duration`)
 
@@ -322,6 +323,9 @@ script: [ { action: 'resistance', amount: 30, target: { who: 'self' } } ],
 // Attaque : « Pendant le prochain tour de votre adversaire, le Pokémon Défenseur ne peut pas attaquer ni battre en retraite. »
 script: [ { action: 'prevent', prevent: ['attack', 'retreat'], target: { side: 'opponent', who: 'active' } } ],
 
+// Attaque : « Si le Pokémon Défenseur est mis K.O. pendant votre prochain tour, ses dégâts mortels sont augmentés de 150. »
+script: [ { action: 'koPenalty', amount: 150, duration: 'ownNextTurn', target: { side: 'opponent', who: 'active' } } ],
+
 // Attaque : « Pendant votre prochain tour, les attaques de ce Pokémon infligent 40 dégâts de plus. »
 script: [ { action: 'boost', amount: 40, duration: 'ownNextTurn', target: { who: 'self' } } ],
 
@@ -357,6 +361,11 @@ talent: { name: 'Intimidation', type: 'passive', effect: 'script', description: 
 | Déplacement d'Énergies | `action: 'moveEnergy', amount: 1, energyType: 'feu'` : de `target` vers `to` (`amount: 99` = toutes) |
 | Déplacement de marqueurs (dégâts) | `action: 'moveDamage', amount: 20` : de `target` vers `to` (10 = 1 marqueur, `99` = tous) |
 | Apparition / invocation | `action: 'summon', pokemonName: 'Ouisticram'` : sur une case vide de la ligne de jeu (B1-B4 / C1-C4), comme les autres Invocations (`invocation: false` = Pokémon normal, `amount: 1` = avec 1 Énergie) |
+| Faire évoluer | `action: 'evolve', pokemonName: 'Têtarte', target: { side: 'own', who: 'chosen', filter: { pokemonNames: ['Ptitard'] } }` : le Pokémon devient Têtarte, garde ses dégâts, Énergies et Outil, perd ses états spéciaux |
+| Faire évoluer (évolution au choix) | `action: 'evolve', pokemon: { stages: ['base', 'niveau1'], maxHp: 100 }, target: { side: 'own', who: 'chosen', filter: { stages: ['base'], maxHpAtMost: 60 } }` : le joueur choisit l'évolution parmi les Pokémon de la série qui correspondent. S'il est mis K.O. (ou repris en main), toutes ses cartes partent avec lui |
+| Attaquer une 2e fois | `action: 'attackAgain', target: { side: 'own', who: 'self' }` : le Pokémon peut attaquer de nouveau ce tour-ci (une seule fois par tour). Avec `if: { count: 'round', max: 1 }` : seulement si on joue en premier, à son premier tour ; avec `if: { count: 'turn', max: 1 }` : à son premier tour, qu'on commence ou non ; sans `if` : à chaque tour |
+| Ultra-Chimère | sur la carte : `ultraChimere: true` (facultatif, en plus de `stage` et `variant`) ; dans les filtres : `ultraChimere: true` (seulement elles) ou `false` (toutes sauf elles) |
+| Choisir entre plusieurs effets | `action: 'choose', amount: 2, options: [ { label: 'Invoquer', script: [ … ] }, { label: 'Faire évoluer', script: [ … ] } ]` : des boutons ; `amount` = nombre de choix au maximum (bouton « Terminer » pour s'arrêter avant) ; un même choix peut être pris plusieurs fois |
 | Invoquer un Pokémon AU CHOIX | `action: 'summon', pokemon: { maxHp: 60 }` : le Pokémon est choisi à la **préparation de la partie**, comme avant |
 | Reprendre en main (un Pokémon) | `action: 'returnToHand'` (son Outil aussi ; ses Énergies vont à la défausse ; une Invocation disparaît) |
 | Défausser un Outil | `action: 'discardTool'` (par défaut : Pokémon adverses) |
@@ -760,3 +769,38 @@ script: [
 
 Après un `switch`, `who: 'previous'` vise le Pokémon déplacé (à sa nouvelle place).
 
+## Cartes cachées (jamais dans les decks)
+
+Une carte qui ne doit venir en jeu que par un effet (`summon`, `evolve`), comme Ptitard et Têtarte :
+1. crée son fichier comme d'habitude (ex : `data/pokemon/ptitard.ts`) ;
+2. ne l'ajoute **pas** dans `all-cards.ts` ni dans l'`index.ts` d'une série ;
+3. ajoute-la dans `data/hidden-cards.ts` :
+   ```ts
+   import { ptitard } from './pokemon/ptitard';
+   import { tetarte } from './pokemon/tetarte';
+   export const HIDDEN_POKEMON_CARDS: PokemonCard[] = [ptitard, tetarte];
+   ```
+Les effets la retrouvent par son nom (`pokemonName: 'Ptitard'`).
+
+### Exemple : invoquer un Ptitard ou faire évoluer un Ptitard en Têtarte (2 actions)
+```ts
+script: [
+  {
+    action: 'choose',
+    amount: 2,
+    options: [
+      { label: 'Invoquer un Ptitard', script: [{ action: 'summon', pokemonName: 'Ptitard' }] },
+      {
+        label: 'Faire évoluer un Ptitard',
+        script: [
+          {
+            action: 'evolve',
+            pokemonName: 'Têtarte',
+            target: { side: 'own', who: 'chosen', filter: { pokemonNames: ['Ptitard'] } },
+          },
+        ],
+      },
+    ],
+  },
+],
+```

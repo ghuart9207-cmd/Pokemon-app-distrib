@@ -8,7 +8,7 @@ import {
   doesAttackFailFromCoin,
   hasFailedAttackCoinCheck,
   getCoinTriggeredEffects,
-  getKOPenalty,
+  getPokemonKOPenalty,
   getPokemonMaxHp,
   isScriptPrevented,
   getToolAttachedAttackBonus,
@@ -1428,10 +1428,7 @@ const damageForThisPokemon =
       // ----------------------------
 
       const penalty =
-        getKOPenalty(
-          benchPokemon.card.stage,
-          benchPokemon.card.variant
-        );
+        getPokemonKOPenalty(benchPokemon);
 
       newBoard[cellName] = null;
 

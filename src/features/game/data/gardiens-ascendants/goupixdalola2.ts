@@ -14,7 +14,7 @@ export const goupixdalola2: PokemonCard = {
     {
       name: 'Flambeau',
       damage: 0,
-      energyCost: 1,
+      energyCost: 2,
      
        effects: [    { type: 'summonFromInvocationPool', amount: 1, poolSize: 4,  maxHp: 30 },  ],
   effectText:    "Invoquez un Pokémon de Base ayant 30 PV ou moins sur votre banc. Comme ce sont des Invocations, ils arrivent sans Énergie et ne peuvent pas être ciblés par les cartes Dresseur.",

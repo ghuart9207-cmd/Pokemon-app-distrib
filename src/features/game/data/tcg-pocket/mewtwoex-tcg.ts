@@ -12,22 +12,23 @@ export const mewtwoextcg: PokemonCard = {
   
   attacks: [
    {
-      name: 'Tir Effrayant',
-      damage: 100,
-      energyCost: 3,
+      name: 'Sphère Psy',
+      damage: 50,
+      energyCost: 2,
       requiredEnergies: {
-        psy: 3,
+        psy: 1,
       },
       
     },
     {
-      name: 'Tir Effrayant',
-      damage: 100,
-      energyCost: 3,
+      name: 'Psykoforce',
+      damage: 150,
+      energyCost: 4,
       requiredEnergies: {
-        psy: 3,
+        psy: 2,
       },
-      
+      effects: [{      type: 'discardTypedEnergy',      amount: 2,      energyType: 'eau',    },  ],
+      effectText:        'Défaussez 2 Energies Psy de ce Pokémon.',
     },
     
   ],

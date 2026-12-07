@@ -1,10 +1,11 @@
+import { AttackCost, EnergyList, EnergySymbol } from '@/features/game/components/cards/energy-symbols';
 import { Pressable, Text, View } from 'react-native';
 
 import {
   describeModifier,
   getActiveModifiers,
   getDisplayedAttackDamage,
-  getKOPenalty,
+  getPokemonKOPenalty,
   isTalentNegated,
 } from '@/features/game/rules';
 import { getAvailablePokemonAttacks } from '@/features/game/utils/available-pokemon-attacks';
@@ -98,7 +99,7 @@ export function PokemonActions({
   return (
     <View style={sharedStyles.actionBox}>
       <Text style={sharedStyles.actionTitle}>
-        {getTypeIcon(pokemon.card.type)} {pokemon.card.name}
+        <EnergySymbol type={pokemon.card.type} /> {pokemon.card.name}
       </Text>
       {readOnly && (
         <Text style={sharedStyles.actionInfo}>
@@ -107,14 +108,14 @@ export function PokemonActions({
       )}
       <Text style={sharedStyles.actionInfo}>Case : {cellName}</Text>
       <Text style={sharedStyles.actionInfo}>
-        Énergies : {formatEnergies(pokemon.energies)}
+        Énergies : <EnergyList energies={pokemon.energies} />
       </Text>
       {pokemon.isInvocation && (
         <Text style={sharedStyles.actionInfo}>✨ Invocation</Text>
       )}
       {/* Pénalité reçue par son propre joueur si ce Pokémon est mis K.O. */}
       <Text style={sharedStyles.actionInfo}>
-        💀 K.O. : +{getKOPenalty(pokemon.card.stage, pokemon.card.variant)} dégâts au joueur{' '}
+        💀 K.O. : +{getPokemonKOPenalty(pokemon)} dégâts au joueur{' '}
         {pokemon.owner}
       </Text>
 
@@ -255,9 +256,7 @@ export function PokemonActions({
           </Text>
 
           <Text style={styles.attackChoiceInfo}>
-            {copiedFromDiscard
-              ? `${attack.energyCost} Énergie(s) • tous types acceptés`
-              : formatAttackCost(attack)}{' '}
+            {copiedFromDiscard ? `${attack.energyCost} Énergie(s) • tous types acceptés` : <AttackCost attack={attack} />}{' '}
             • Dégâts : {damage}
           </Text>
 

@@ -88,6 +88,38 @@ export function ScriptPrompt({
     );
   }
 
+  if (pending.stage === 'evolution') {
+    return (
+      <View style={sharedStyles.actionBox}>
+        <Text style={sharedStyles.actionTitle}>✨ {pending.sourceName}</Text>
+        <Text style={sharedStyles.actionInfo}>Choisis en quoi le Pokémon évolue.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          {attackChoices.map((label, index) => (
+            <Button key={`${label}-${index}`} title={label} onPress={() => onChooseCard?.(index)} />
+          ))}
+        </View>
+      </View>
+    );
+  }
+
+  if (pending.stage === 'choice') {
+    const left = block.amount ?? 1;
+    return (
+      <View style={sharedStyles.actionBox}>
+        <Text style={sharedStyles.actionTitle}>✨ {pending.sourceName}</Text>
+        <Text style={sharedStyles.actionInfo}>
+          Choisis une action{left > 1 ? ` (encore ${left} possibles)` : ''}.
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          {attackChoices.map((label, index) => (
+            <Button key={`${label}-${index}`} title={label} onPress={() => onChooseCard?.(index)} />
+          ))}
+          <Button title="Terminer" onPress={() => onChooseCard?.(-1)} />
+        </View>
+      </View>
+    );
+  }
+
   if (pending.stage === 'attack') {
     return (
       <View style={sharedStyles.actionBox}>

@@ -13,7 +13,7 @@ export const aspicottcg: PokemonCard = {
     {
       name: 'Multiplication',
       damage: 0,
-      energyCost: 1,
+      energyCost: 2,
       
       requiredEnergies: {
         plante: 1,

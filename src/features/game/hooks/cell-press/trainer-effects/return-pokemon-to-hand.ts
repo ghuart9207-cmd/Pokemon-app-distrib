@@ -1,4 +1,5 @@
 
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import { addFreeReplacementToken, getPokemonMaxHp } from '@/features/game/rules';
 import type { TrainerTargetEffectContext } from './trainer-effect-context';
 import { getFreeReplacementMessage } from './free-replacement-message';
@@ -99,14 +100,14 @@ export function returnPokemonToHand(context: TrainerTargetEffectContext): void {
   if (target.owner === 1) {
     setPlayer1Hand((hand) => [
       ...hand,
-      target.card,
+      ...getPokemonCards(target),
 
       ...(target.attachedTool ? [target.attachedTool] : []),
     ]);
   } else {
     setPlayer2Hand((hand) => [
       ...hand,
-      target.card,
+      ...getPokemonCards(target),
 
       ...(target.attachedTool ? [target.attachedTool] : []),
     ]);

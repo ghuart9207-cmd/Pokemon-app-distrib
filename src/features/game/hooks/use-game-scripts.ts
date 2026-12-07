@@ -1,3 +1,4 @@
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -9,7 +10,7 @@ import {
   describeModifier,
   getActiveModifiers,
   getDefaultScriptSide,
-  getKOPenalty,
+  getPokemonKOPenalty,
   getOpponentPlacementDamage,
   getPokemonMaxHp,
   getRecoverableCards,
@@ -29,6 +30,8 @@ import {
   syncAuraModifiers,
 } from '@/features/game/rules';
 import { CARD_SERIES_LIST, type CardSeriesInfo } from '@/features/game/data';
+import { HIDDEN_POKEMON_CARDS } from '@/features/game/data/hidden-cards';
+import { matchesSummonFilter } from '@/features/game/rules/script-cards';
 import type {
   BoardState,
   EnergyType,
@@ -45,6 +48,9 @@ import type {
 
 type UseGameScriptsOptions = {
   board: BoardState;
+  // count 'round' et action attackAgain
+  round: number;
+  setRemainingAttackPaths: SetState<string[][]>;
   currentPlayer: Player;
   turnId: number;
   setBoard: SetState<BoardState>;
@@ -118,7 +124,8 @@ function removeEnergies(list: EnergyType[], removed: EnergyType[]): EnergyType[]
 function findPokemonCardByName(name: string, series: CardSeriesInfo) {
   const clean = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const wanted = clean(name);
-  const lists = [series.pokemon, ...CARD_SERIES_LIST.map((other) => other.pokemon)];
+  // + les cartes cachées (jamais dans les decks, seulement invoquées / évoluées par un effet)
+  const lists = [series.pokemon, ...CARD_SERIES_LIST.map((other) => other.pokemon), HIDDEN_POKEMON_CARDS];
 
   for (const list of lists) {
     const found =
@@ -601,8 +608,8 @@ export function useGameScripts(options: UseGameScriptsOptions) {
 
   /** Met le Pokémon K.O. : pénalité, cartes et Énergies à la défausse. */
   function knockOut(working: BoardState, cell: string, pokemon: PokemonInPlay): number {
-    const penalty = getKOPenalty(pokemon.card.stage, pokemon.card.variant);
-    const discarded: GameCard[] = [pokemon.card, ...(pokemon.attachedTool ? [pokemon.attachedTool] : [])];
+    const penalty = getPokemonKOPenalty(pokemon);
+    const discarded: GameCard[] = [...getPokemonCards(pokemon), ...(pokemon.attachedTool ? [pokemon.attachedTool] : [])];
 
     working[cell] = null;
     options.prepareKOEnergyMove(pokemon, working);
@@ -885,6 +892,47 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         return `${pokemon.card.name} est affecté (${(block.conditions ?? []).join(', ')})`;
       }
 
+      case 'attackAgain': {
+        // une seule attaque en plus par tour (sinon l'attaque se relancerait sans fin)
+        if (pokemon.extraAttackTurnId === options.turnId) return `${pokemon.card.name} a déjà attaqué une deuxième fois`;
+        working[targetKey] = { ...pokemon, hasAttacked: false, extraAttackTurnId: options.turnId };
+        // il peut attaquer de nouveau tout de suite, sans casser l'ordre d'attaque
+        options.setRemainingAttackPaths((paths) =>
+          paths.length === 0 ? paths : paths.map((path) => (path[0] === targetKey ? path : [targetKey, ...path]))
+        );
+        return `${pokemon.card.name} peut attaquer une deuxième fois`;
+      }
+
+      case 'evolve': {
+        const evolutionName = block.pokemonName ?? script.chosenEvolution ?? null;
+        const evolved = evolutionName ? findPokemonCardByName(evolutionName, options.cardSeries) : null;
+        if (!evolved) return `${script.sourceName} : Pokémon « ${evolutionName ?? '?'} » introuvable`;
+        // il garde ses dégâts (PV max du nouveau Pokémon - dégâts déjà subis)
+        const damageTaken = Math.max(0, pokemon.card.maxHp - pokemon.currentHp);
+        working[targetKey] = {
+          ...pokemon,
+          card: evolved,
+          // la carte d'avant reste sous lui (défaussée avec lui s'il est mis K.O.)
+          evolvedFrom: [...(pokemon.evolvedFrom ?? []), pokemon.card],
+          currentHp: Math.max(1, evolved.maxHp - damageTaken),
+          // en évoluant, il guérit de ses états spéciaux
+          poisoned: false,
+          poisonSourcePlayer: null,
+          poisonCounters: undefined,
+          burned: false,
+          burnSourcePlayer: null,
+          burnTriggersRemaining: 0,
+          paralyzed: false,
+          paralysisTurnsRemaining: 0,
+          confused: false,
+          confusionTurnsRemaining: 0,
+          asleep: false,
+          sleepSourcePlayer: null,
+          sleepEndPlayer: null,
+        };
+        return `${pokemon.card.name} évolue en ${evolved.name}`;
+      }
+
       case 'removeConditions': {
         working[targetKey] = {
           ...pokemon,
@@ -927,7 +975,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
 
         (pokemon.owner === 1 ? options.setPlayer1Hand : options.setPlayer2Hand)((hand: GameCard[]) => [
           ...hand,
-          pokemon.card,
+          ...getPokemonCards(pokemon),
           ...(pokemon.attachedTool ? [pokemon.attachedTool] : []),
         ]);
         return `${pokemon.card.name} retourne dans la main`;
@@ -1092,6 +1140,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         toCell: null,
         pickedCards: 0,
         chosenAttack: null,
+        chosenEvolution: null,
         chooser: null,
       };
     };
@@ -1122,6 +1171,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
       player2DiscardEnergies: options.player2DiscardEnergies,
       knockouts: options.knockouts,
       turnId: options.turnId,
+      round: options.round,
     });
 
     while (script.index < script.blocks.length) {
@@ -1160,6 +1210,20 @@ export function useGameScripts(options: UseGameScriptsOptions) {
       ) {
         finishBlock();
         continue;
+      }
+
+      // Choix entre plusieurs effets (boutons) : `amount` fois au maximum
+      if (block.action === 'choose') {
+        if ((block.options ?? []).length === 0 || (block.amount ?? 1) <= 0) {
+          finishBlock();
+          continue;
+        }
+        const left = block.amount ?? 1;
+        pause(
+          { ...script, stage: 'choice' },
+          `${script.sourceName} : choisis une action${left > 1 ? ` (encore ${left})` : ''}.`
+        );
+        return;
       }
 
       // Fin du tour demandée : elle aura lieu quand le script sera terminé.
@@ -1359,6 +1423,24 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         script = { ...script, chosenAttack: attacks[0].name };
       }
 
+      // 3 quater) evolve avec `pokemon` : choisir l'évolution
+      if (block.action === 'evolve' && !block.pokemonName && targets.length > 0 && !script.chosenEvolution) {
+        const choices = getEvolutionChoices(block, working[targets[0]]?.card.name ?? null);
+        if (choices.length === 0) {
+          texts.push(`${script.sourceName} : aucune évolution possible`);
+          finishBlock();
+          continue;
+        }
+        if (choices.length > 1) {
+          pause(
+            { ...script, stage: 'evolution', chosenCells: targets },
+            `${script.sourceName} : choisis en quoi ${working[targets[0]]?.card.name} évolue.`
+          );
+          return;
+        }
+        script = { ...script, chosenEvolution: choices[0].name };
+      }
+
       // 4) Effet
       for (const target of targets) {
         const text = applyBlock(script, block, working, target, multiplier);
@@ -1432,6 +1514,37 @@ export function useGameScripts(options: UseGameScriptsOptions) {
    * (getScriptCardChoices) ; -1 = arrêter de reprendre des cartes.
    */
   function answerScriptCard(index: number) {
+    // evolve : `index` = place du Pokémon choisi pour l'évolution
+    if (pendingScript?.stage === 'evolution') {
+      const block = pendingScript.blocks[pendingScript.index];
+      const cell = pendingScript.chosenCells?.[0];
+      const choice = getEvolutionChoices(block, cell ? (board[cell]?.card.name ?? null) : null)[index];
+      if (!choice) return;
+      setPendingScript({ ...pendingScript, stage: 'run', chosenEvolution: choice.name });
+      return;
+    }
+
+    // choose : `index` = place du choix ; -1 = « Terminer » (plus aucune action)
+    if (pendingScript?.stage === 'choice') {
+      const block = pendingScript.blocks[pendingScript.index];
+      const chosen = index >= 0 ? block?.options?.[index] : undefined;
+      const left = (block?.amount ?? 1) - 1;
+      const before = pendingScript.blocks.slice(0, pendingScript.index + 1);
+      const after = pendingScript.blocks.slice(pendingScript.index + 1);
+      // le choix est inséré juste après, puis (s'il en reste) un nouveau choix
+      const inserted = chosen
+        ? [...chosen.script, ...(left > 0 ? [{ ...block, amount: left }] : [])]
+        : [];
+      setPendingScript({
+        ...pendingScript,
+        stage: 'run',
+        blocks: [...before, ...inserted, ...after],
+        index: pendingScript.index + 1,
+        optionalAnswer: undefined,
+      });
+      return;
+    }
+
     // blockAttack : `index` = place de l'attaque dans la liste.
     if (pendingScript?.stage === 'attack') {
       const attackName = getScriptAttackChoices(pendingScript)[index];
@@ -1465,7 +1578,26 @@ export function useGameScripts(options: UseGameScriptsOptions) {
   }
 
   /** blockAttack : noms des attaques du Pokémon ciblé. */
+  /** evolve avec `pokemon` : les Pokémon de la série possibles (sauf lui-même). */
+  function getEvolutionChoices(block: ScriptBlock | undefined, currentName: string | null) {
+    if (!block?.pokemon) return [];
+    return options.cardSeries.pokemon.filter(
+      (card) => matchesSummonFilter(card, block.pokemon) && card.name !== currentName
+    );
+  }
+
   function getScriptAttackChoices(script: PendingScript | null): string[] {
+    // evolve : les évolutions possibles
+    if (script?.stage === 'evolution') {
+      const cell = script.chosenCells?.[0];
+      return getEvolutionChoices(script.blocks[script.index], cell ? (board[cell]?.card.name ?? null) : null).map(
+        (card) => `${card.name} (${card.maxHp} PV)`
+      );
+    }
+    // choose : les libellés des choix
+    if (script?.stage === 'choice') {
+      return script.blocks[script.index]?.options?.map((option) => option.label) ?? [];
+    }
     if (!script || script.stage !== 'attack') return [];
     const cell = script.chosenCells?.[0];
     const pokemon = cell ? board[cell] : null;

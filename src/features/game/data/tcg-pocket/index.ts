@@ -31,6 +31,15 @@ import { electhorextcg } from './electhorex-tcg';
 import { alakazamtcg } from './alakazam-tcg';
 import { ectoplasmatcg } from './ectoplasma-tcg';
 import { ectoplasmaextcg } from './ectoplasmaex-tcg';
+import { mewtwoextcg } from './mewtwoex-tcg';
+import { gardevoirtcg } from './gardevoir-tcg';
+import { kabutopstcg } from './kabutops-tcg';
+import { grolemtcg } from './grolem-tcg';
+import { tadmorvtcg } from './tadmorv-tcg';
+import { smogogotcg } from './smogogo-tcg';
+import { meltantcg } from './meltan-tcg';
+import { meltmetaltcg } from './melmetal-tcg';
+import { dracolossetcg } from './dracolosse-tcg';
 
 // =============================================================
 // CARTES POKÉMON TCG POCKET
@@ -71,6 +80,16 @@ electhorextcg,
 alakazamtcg,
 ectoplasmatcg,
 ectoplasmaextcg,
+mewtwoextcg,
+gardevoirtcg,
+grolemtcg,
+kabutopstcg,
+tadmorvtcg,
+smogogotcg,
+meltantcg,
+meltmetaltcg,
+dracolossetcg,
+
 
 
 ];
