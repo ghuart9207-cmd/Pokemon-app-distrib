@@ -33,6 +33,8 @@ import type {
 } from '@/features/game/types';
 
 export type CellPressContext = {
+  // Effet en cours : seuls les clics qui le résolvent sont acceptés.
+  effectInProgress?: boolean;
   // Code des cartes : clic pour choisir la cible du script en cours.
   handleScriptCellPress?: (cellName: string) => boolean;
   board: BoardState;

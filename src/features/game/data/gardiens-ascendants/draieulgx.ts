@@ -1,7 +1,7 @@
 import type { PokemonCard } from '@/features/game/types';
 
 export const draieulgx: PokemonCard = {
-  id: 'draieul GX-001',
+  id: 'draieulgx-001',
 
   name: 'Draieul GX',
 

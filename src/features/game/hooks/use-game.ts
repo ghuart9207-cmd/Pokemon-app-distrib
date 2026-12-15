@@ -20,6 +20,11 @@ import { useGameTurn } from './use-game-turn';
 import {getPassiveEnergyLimit,canAttachEnergyFromSource,} from '@/features/game/rules';
 import type { CardSeries, EnergyType, Player } from '@/features/game/types';
 import { CARD_SERIES, DEFAULT_CARD_SERIES } from '@/features/game/data';
+import {
+  EFFECT_LOCK_MESSAGE,
+  isEffectInProgress,
+  isOnlyAttackAfterCoinPending,
+} from '@/features/game/rules/effect-lock';
 
 
 /**
@@ -170,7 +175,16 @@ if (
     triggersActive: setup.setupPhase === 'battle',
   });
 
+  // EFFET EN COURS : tant qu'un effet attend un choix, le joueur ne peut rien faire d'autre.
+  const lockSource = {
+    ...state,
+    ...attackResolution,
+    setupPhase: setup.setupPhase,
+  } as unknown as Record<string, unknown>;
+  const effectInProgress = isEffectInProgress(lockSource);
+
   const cellPress = useGameCellInteractions({
+    effectInProgress,
     ...state,
     ...movement,
     ...combat,
@@ -222,6 +236,71 @@ if (
     );
   }
 
+  // -----------------------------------------
+  // ANNULER L'EFFET
+  // Copie de la partie juste avant le début de l'effet en cours :
+  // tant qu'aucun effet n'est en cours, on garde une copie à jour.
+  // -----------------------------------------
+  const effectSnapshotRef = useRef<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    if (setup.setupPhase !== 'battle' || effectInProgress) return;
+    effectSnapshotRef.current = captureStateSnapshot(state);
+  });
+
+  /** Vrai si l'effet en cours peut être annulé (il a commencé pendant ce tour). */
+  const canCancelEffect =
+    effectInProgress &&
+    !!effectSnapshotRef.current &&
+    effectSnapshotRef.current.turnId === state.turnId;
+
+  function cancelEffect() {
+    if (!effectInProgress) return;
+
+    const snapshot = effectSnapshotRef.current;
+
+    if (!snapshot || snapshot.turnId !== state.turnId) {
+      state.setMessage("Cet effet ne peut pas être annulé : termine-le.");
+      return;
+    }
+
+    ignoreTriggerBoardRef.current = snapshot.board;
+    restoreStateSnapshot(state, snapshot);
+    attackResolution.clearAttackPrompts();
+    state.setMessage("✖ Effet annulé : tout revient comme avant.");
+  }
+
+  /** Bloque une action tant qu'un effet est en cours. */
+  function locked<Args extends unknown[], R>(action: (...args: Args) => R) {
+    return (...args: Args): R | undefined => {
+      if (effectInProgress) {
+        state.setMessage(EFFECT_LOCK_MESSAGE);
+        return undefined;
+      }
+      return action(...args);
+    };
+  }
+
+  const effectGuards = {
+    handleHandCardPress: locked(selection.handleHandCardPress),
+    handleEndTurn: locked(screenActions.handleEndTurn),
+    handleSelectAttack: locked(screenActions.handleSelectAttack),
+    handleActivateTalent: locked(screenActions.handleActivateTalent),
+    handleDiscardCardPress: locked(screenActions.handleDiscardCardPress),
+    retreatSelectedPokemon: locked(retreat.retreatSelectedPokemon),
+    activateSelectedTrainerCard: locked(trainerActions.activateSelectedTrainerCard),
+    activateInvocationSupporter: locked(invocation.activateInvocationSupporter),
+    startTrainerCoinFlip: locked(coinFlow.startTrainerCoinFlip),
+    // Attaquer reste possible si l'effet en cours est justement « appuie de nouveau sur Attaquer ».
+    tryAttackSelectedPokemon: () => {
+      if (effectInProgress && !isOnlyAttackAfterCoinPending(lockSource)) {
+        state.setMessage(EFFECT_LOCK_MESSAGE);
+        return;
+      }
+      return attackSelection.tryAttackSelectedPokemon();
+    },
+  };
+
   return {
     ...state,
     ...setup,
@@ -239,6 +318,11 @@ if (
     ...screenActions,
     chooseDragonEnergy,
     undoTurn,
+    // Effet en cours : actions bloquées + annulation
+    ...effectGuards,
+    effectInProgress,
+    canCancelEffect,
+    cancelEffect,
     // Code des cartes : clic sur un joueur pendant un choix de cible.
     handlePlayerTargetPress: (player: Player) => {
       if (scripts.handleScriptPlayerPress(player)) return;

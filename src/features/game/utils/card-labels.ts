@@ -21,7 +21,8 @@ export function getTypeIcon(type: EnergyType) {
     case 'metal':
       return '⚙️';
     case 'fee':
-      return '🧚';
+      // cœur rose
+      return '🩷';
     case 'dragon':
       return '🐉';
     default:
@@ -52,6 +53,21 @@ export function formatEnergies(energies: EnergyType[]) {
   return energies.map(getTypeIcon).join(' ');
 }
 
+/** Énergie incolore (coût « n'importe quelle Énergie ») : rond blanc. */
+export const COLORLESS_ENERGY_SYMBOL = '⚪';
+
+/** Les Énergies d'un coût d'attaque, dans l'ordre : types demandés puis incolores. */
+export function getAttackCostTypes(attack: Attack): (EnergyType | 'incolore')[] {
+  const list: (EnergyType | 'incolore')[] = [];
+  let requiredTotal = 0;
+  for (const [type, amount] of Object.entries(attack.requiredEnergies ?? {})) {
+    for (let index = 0; index < (amount ?? 0); index++) list.push(type as EnergyType);
+    requiredTotal += amount ?? 0;
+  }
+  for (let index = requiredTotal; index < attack.energyCost; index++) list.push('incolore');
+  return list;
+}
+
 export function formatAttackCost(attack: Attack) {
   const symbols: string[] = [];
   const requirements = attack.requiredEnergies ?? {};
@@ -70,7 +86,7 @@ export function formatAttackCost(attack: Attack) {
   const colorless = attack.energyCost - requiredTotal;
 
   for (let index = 0; index < colorless; index++) {
-    symbols.push('◇');
+    symbols.push(COLORLESS_ENERGY_SYMBOL);
   }
 
   return symbols.join(' ');

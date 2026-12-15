@@ -1,4 +1,5 @@
-import { getKOPenalty, getPokemonMaxHp } from '@/features/game/rules';
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
+import { getPokemonKOPenalty, getPokemonMaxHp } from '@/features/game/rules';
 import type { BoardState } from '@/features/game/types';
 import type { CellPressContext } from './cell-press-context';
 
@@ -76,8 +77,8 @@ export function handleCountersToActive(context: CellPressContext, cellName: stri
       nextBoard[pending.targetCell] = { ...target, currentHp: hpAfter };
     } else {
       targetKnockedOut = true;
-      const penalty = getKOPenalty(target.card.stage, target.card.variant);
-      const discarded = [target.card, ...(target.attachedTool ? [target.attachedTool] : [])];
+      const penalty = getPokemonKOPenalty(target);
+      const discarded = [...getPokemonCards(target), ...(target.attachedTool ? [target.attachedTool] : [])];
 
       nextBoard[pending.targetCell] = null;
       prepareKOEnergyMove(target, nextBoard);

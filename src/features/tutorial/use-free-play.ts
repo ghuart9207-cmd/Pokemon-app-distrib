@@ -179,6 +179,9 @@ export function useFreePlay(
     retreatSelectedPokemon: guard(rawGame.retreatSelectedPokemon),
     handleToolPress: guard(rawGame.handleToolPress),
     undoTurn: guard(rawGame.undoTurn),
+    // « Annuler l'effet » : seulement pendant ton tour (pas pendant celui du bot)
+    cancelEffect: guard(rawGame.cancelEffect),
+    canCancelEffect: rawGame.canCancelEffect && !blocked(),
     activateInvocationSupporter: guard(rawGame.activateInvocationSupporter),
     // « Nouvelle partie » en autonomie : mêmes decks (pas d'écran de choix).
     restartGame: mode.kind === 'autonomie' ? rawGame.restartSameCards : rawGame.restartGame,

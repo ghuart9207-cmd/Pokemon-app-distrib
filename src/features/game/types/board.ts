@@ -50,6 +50,12 @@ export type PokemonInPlay = {
 
   lastSwitchedTurnId?: number;
 
+  // Code des cartes (evolve) : cartes d'où il a évolué ; défaussées avec lui s'il est mis K.O.
+  evolvedFrom?: PokemonCard[];
+
+  // Code des cartes (attackAgain) : tour où il a reçu une attaque en plus
+  extraAttackTurnId?: number;
+
   nextTurnAttackBaseDamage?: number;
   nextTurnAttackBaseDamageAttackName?: string | null;
   nextTurnAttackBaseDamageTurnId?: number | null;

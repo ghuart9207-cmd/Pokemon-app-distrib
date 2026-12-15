@@ -39,6 +39,8 @@ const TUNNELED_ACTIONS = new Set<ActionName>([
   'setupSubmit',
   'scriptOptional',
   'scriptCard',
+  'discardTalent',
+  'cancelEffect',
 ]);
 
 /**

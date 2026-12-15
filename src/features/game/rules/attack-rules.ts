@@ -21,7 +21,7 @@ import {
 } from './retaliation-rules';
 import { calculateCoinDamage } from './coin-rules';
 import { getAttackerColumnDamageReduction } from './talent-damage-reduction';
-import { getScriptBoost, getScriptBoostVs } from './script-modifiers';
+import { getScriptBoost, getScriptBoostVs, getScriptBoostVsPlayer } from './script-modifiers';
 import { matchesCardFilter } from './script-cards';
 import { getScriptAttackDamageBonus } from './script-count';
 
@@ -590,6 +590,10 @@ damage += getOpponentActiveEnergyBonusDamage(
     // Code des cartes : boost « seulement contre … » (affiché contre le Pokémon en face).
     if (target && damage > 0) {
       damage += getScriptBoostVs(pokemon, target, attack.name, board);
+    }
+    // Colonne vide en face : c'est le JOUEUR adverse l'actif (ex : Giovanni +10).
+    if (!target && damage > 0) {
+      damage += getScriptBoostVsPlayer(pokemon, attack.name);
     }
 
     // Bonus selon le type du Pokémon en face.

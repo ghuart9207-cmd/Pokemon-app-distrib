@@ -11,6 +11,7 @@ import { Pressable, Text } from 'react-native';
 import { AuthProvider } from '@/features/auth/auth-context';
 import { FloatingChat } from '@/features/messages/chat-window';
 import { MessagesProvider } from '@/features/messages/messages-context';
+import { SkinsProvider } from '@/features/shop/skins-context';
 import { OnlineProvider } from '@/features/online/online-context';
 import { COLORS, FONTS } from '@/features/ui/theme';
 import Head from 'expo-router/head'; // à côté des autres imports
@@ -59,6 +60,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      <SkinsProvider>
       <Head>
         <title>Pokemon Version Vincent</title>
       </Head>
@@ -106,6 +108,10 @@ export default function RootLayout() {
           />
           {/* Didacticiel : flèche de retour vers le menu du didacticiel */}
           <Stack.Screen name="journal" options={backHeader('Journal de combat', '/')} />
+          <Stack.Screen name="boutique" options={backHeader('Boutique', '/')} />
+          <Stack.Screen name="calendrier" options={backHeader("Calendrier de l'Avent", '/')} />
+          <Stack.Screen name="quetes" options={backHeader('Quêtes', '/')} />
+          <Stack.Screen name="classe" options={backHeader('Classé', '/')} />
           <Stack.Screen name="admin" options={backHeader('Administration', '/')} />
           <Stack.Screen name="profil" options={backHeader('Mon profil', '/')} />
           <Stack.Screen name="mode-en-ligne" options={backHeader('Jouer en ligne', '/')} />
@@ -123,6 +129,7 @@ export default function RootLayout() {
         <FloatingChat />
         </MessagesProvider>
       </OnlineProvider>
+      </SkinsProvider>
     </AuthProvider>
   );
 }

@@ -31,6 +31,24 @@ import { electhorextcg } from './electhorex-tcg';
 import { alakazamtcg } from './alakazam-tcg';
 import { ectoplasmatcg } from './ectoplasma-tcg';
 import { ectoplasmaextcg } from './ectoplasmaex-tcg';
+import { mewtwoextcg } from './mewtwoex-tcg';
+import { gardevoirtcg } from './gardevoir-tcg';
+import { kabutopstcg } from './kabutops-tcg';
+import { grolemtcg } from './grolem-tcg';
+import { tadmorvtcg } from './tadmorv-tcg';
+import { smogogotcg } from './smogogo-tcg';
+import { meltantcg } from './meltan-tcg';
+import { meltmetaltcg } from './melmetal-tcg';
+import { dracolossetcg } from './dracolosse-tcg';
+import { roucarnagetcg } from './roucarnage-tcg';
+import { canartichotcg } from './canarticho-tcg';
+import { augustetcg } from './auguste-tcg';
+import { kogatcg } from './koga-tcg';
+import { giovannitcg } from './giovanni-tcg';
+import { pierretcg } from './pierre-tcg';
+import { morganetcg } from './morgane-tcg';
+import { majorbobtcg } from './majorbob-tcg';
+
 
 // =============================================================
 // CARTES POKÉMON TCG POCKET
@@ -71,6 +89,18 @@ electhorextcg,
 alakazamtcg,
 ectoplasmatcg,
 ectoplasmaextcg,
+mewtwoextcg,
+gardevoirtcg,
+grolemtcg,
+kabutopstcg,
+tadmorvtcg,
+smogogotcg,
+meltantcg,
+meltmetaltcg,
+dracolossetcg,
+roucarnagetcg,
+canartichotcg,
+
 
 
 ];
@@ -78,6 +108,12 @@ ectoplasmaextcg,
 export const POCKET_TRAINER_CARDS: TrainerCard[] = [
 erikatcg,
 ondinetcg,
+augustetcg,
+kogatcg,
+giovannitcg,
+pierretcg,
+morganetcg,
+majorbobtcg,
 potiontcg,
 vitesseplustcg,
 pokeballtcg,

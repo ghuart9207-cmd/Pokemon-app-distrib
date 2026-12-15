@@ -1,7 +1,7 @@
 import type { TrainerCard } from '@/features/game/types';
 
 export const haltere: TrainerCard = {
-  id: 'haltère-001',
+  id: 'haltere-001',
   name: 'Haltères de Culturisme',
   category: 'objet',
   subtype: 'outil',

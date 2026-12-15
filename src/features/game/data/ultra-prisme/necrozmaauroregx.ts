@@ -5,6 +5,7 @@ export const necrozmaauroregx: PokemonCard = {
   name: 'Necrozma Aurore GX',
   stage: 'base',
   variant: 'gx',
+  ultraChimere: true,
   type: 'psy',
   maxHp: 180,
   retreatCost: 2,

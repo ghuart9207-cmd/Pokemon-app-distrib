@@ -1,4 +1,5 @@
-import { getKOPenalty, getPokemonMaxHp, getToolAttachedAttackBonus, getOpponentActiveSpecialConditionBonus, getTalentDamageReduction, getRetaliationDamage, isAttackDamagePreventedByEffect, isHealBlocked, getTargetTypeBonusDamage, doesTalentBurnAttacker, burnAttackingPokemon, getCoinCheckForTarget, doesToolAttackerShieldPreventDamage, getOutgoingReductionForTarget, hasScriptAttackFlag, hasScriptImmunity, getScriptBoostVs, revertImmuneConditions, } from '@/features/game/rules';
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
+import { getPokemonKOPenalty, getPokemonMaxHp, getToolAttachedAttackBonus, getOpponentActiveSpecialConditionBonus, getTalentDamageReduction, getRetaliationDamage, isAttackDamagePreventedByEffect, isHealBlocked, getTargetTypeBonusDamage, doesTalentBurnAttacker, burnAttackingPokemon, getCoinCheckForTarget, doesToolAttackerShieldPreventDamage, getOutgoingReductionForTarget, hasScriptAttackFlag, hasScriptImmunity, getScriptBoostVs, revertImmuneConditions, } from '@/features/game/rules';
 import type {
   Attack,
   AttackEffect,
@@ -562,7 +563,7 @@ const newBenchHp = benchHpBeforeAttack - actualBenchDamage;
       // ------------------------------
 
       if (newBenchHp <= 0) {
-        const penalty = getKOPenalty(benchPokemon.card.stage, benchPokemon.card.variant);
+        const penalty = getPokemonKOPenalty(benchPokemon);
 
         newBoard[benchCell] = null;
 
@@ -575,7 +576,7 @@ const newBenchHp = benchHpBeforeAttack - actualBenchDamage;
 
           setPlayer1Discard((discard) => [
             ...discard,
-            benchPokemon.card,
+            ...getPokemonCards(benchPokemon),
 
             ...(benchPokemon.attachedTool ? [benchPokemon.attachedTool] : []),
           ]);
@@ -586,7 +587,7 @@ const newBenchHp = benchHpBeforeAttack - actualBenchDamage;
 
           setPlayer2Discard((discard) => [
             ...discard,
-            benchPokemon.card,
+            ...getPokemonCards(benchPokemon),
 
             ...(benchPokemon.attachedTool ? [benchPokemon.attachedTool] : []),
           ]);
@@ -667,7 +668,7 @@ const newBenchHp = benchHpBeforeAttack - actualBenchDamage;
 
       return;
     }
-    const penalty = getKOPenalty(target.card.stage, target.card.variant);
+    const penalty = getPokemonKOPenalty(target);
 
     newBoard[targetCell] = null;
 
@@ -680,7 +681,7 @@ const newBenchHp = benchHpBeforeAttack - actualBenchDamage;
 
       setPlayer1Discard((discard) => [
         ...discard,
-        target.card,
+        ...getPokemonCards(target),
         ...(target.attachedTool ? [target.attachedTool] : []),
       ]);
     } else {
@@ -690,7 +691,7 @@ const newBenchHp = benchHpBeforeAttack - actualBenchDamage;
 
       setPlayer2Discard((discard) => [
         ...discard,
-        target.card,
+        ...getPokemonCards(target),
         ...(target.attachedTool ? [target.attachedTool] : []),
       ]);
     }
@@ -924,16 +925,16 @@ if (currentTarget) {
       newBoard[targetCell] = { ...withoutTool, currentHp: hpAfterToolLoss };
     } else {
       // Plus assez de PV sans l'Outil : K.O.
-      const penalty = getKOPenalty(withoutTool.card.stage, withoutTool.card.variant);
+      const penalty = getPokemonKOPenalty(withoutTool);
       newBoard[targetCell] = null;
 
       if (withoutTool.owner === 1) {
         setPlayer1Damage((damage) => damage + penalty);
-        setPlayer1Discard((discard) => [...discard, withoutTool.card]);
+        setPlayer1Discard((discard) => [...discard, ...getPokemonCards(withoutTool)]);
         setPlayer1DiscardEnergies((discard) => [...discard, ...withoutTool.energies]);
       } else {
         setPlayer2Damage((damage) => damage + penalty);
-        setPlayer2Discard((discard) => [...discard, withoutTool.card]);
+        setPlayer2Discard((discard) => [...discard, ...getPokemonCards(withoutTool)]);
         setPlayer2DiscardEnergies((discard) => [...discard, ...withoutTool.energies]);
       }
 

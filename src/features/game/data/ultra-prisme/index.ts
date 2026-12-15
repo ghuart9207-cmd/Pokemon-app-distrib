@@ -39,6 +39,14 @@ import { laporeille } from './laporeille';
 import { chaglam } from './chaglam';
 import { shaymin } from './shaymin';
 import { silvalliegx } from './silvalliegx';
+import { cancrelovegx } from './cancrelovegx';
+import { cabliferegx } from './cabliferegx';
+import { bamboisellegx } from './bamboisellegx';
+import { tortipouss } from './tortipouss';
+import { roserade } from './roserade';
+import { tokopiyon } from './tokopiyon';
+import { noeunoeuf } from './noeunoeuf';
+import { noadkokodalola } from './noadkokodalola';
 
 
 // =============================================================
@@ -54,8 +62,12 @@ import { silvalliegx } from './silvalliegx';
 // =============================================================
 
 export const ULTRA_PRISME_POKEMON_CARDS: PokemonCard[] = [
+noeunoeuf,
+roserade,
+tortipouss,
 torterra,
 phyllaligx,
+cancrelovegx,
 maganon,
 ouisticram,
 ouisticram2,
@@ -67,6 +79,7 @@ tiplouf,
 pingoleon,
 givraligx,
 luxray,
+cabliferegx,
 baudrive,
 godrive,
 cradopaud2,
@@ -83,8 +96,11 @@ archeodong,
 heatran,
 necrozmacouchantgx,
 magearna,
+bamboisellegx,
 spododo2,
 lampignon2,
+tokopiyon,
+noadkokodalola,
 carchacrok,
 dialgagx,
 palkiagx,

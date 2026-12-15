@@ -77,6 +77,8 @@ import { rayquaza } from './rayquaza';
 import { flambusard } from './flambusard';
 import { draieulgx } from './draieulgx';
 import { nirondelle } from './nirondelle';
+import { farfaduvet } from './farfaduvet';
+import { guerilande } from './guerilande';
 
 
 // =============================================================
@@ -157,6 +159,8 @@ metalossegx,
 tarinorme,
 solgaleo,
 melofee,
+farfaduvet,
+guerilande,
 mucuscule,
 colimucus,
 muplodocus,

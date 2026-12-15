@@ -341,7 +341,7 @@ function SelectedCardsStrip({
                 onPress={() => onToggleCard(card)}
                 style={sharedStyles.handPokemonPressable}
               >
-                <PokemonHandCard card={card} />
+                <PokemonHandCard card={card} skinOwner="me" />
               </Pressable>
             ) : (
               <View key={`choisie-${card.id}-${index}`}>
@@ -350,6 +350,7 @@ function SelectedCardsStrip({
                   disabled={false}
                   isSelected={false}
                   onPress={() => onToggleCard(card)}
+                  skinOwner="me"
                 />
               </View>
             )
@@ -463,7 +464,7 @@ function PokemonGrid({
                       onPress={() => onToggleCard(card)}
                       style={sharedStyles.handPokemonPressable}
                     >
-                      <PokemonHandCard card={card} />
+                      <PokemonHandCard card={card} skinOwner="me" />
                     </Pressable>
                   </View>
                 </View>
@@ -511,6 +512,7 @@ function TrainerGrid({
                 disabled={false}
                 isSelected={selected}
                 onPress={() => onToggleCard(card)}
+                skinOwner="me"
               />
             </View>
           </View>

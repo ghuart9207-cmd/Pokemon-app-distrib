@@ -11,7 +11,8 @@ import { useDecks } from '../use-decks';
 /** Menu « Decks » : la liste des decks, pour en ajouter, renommer, modifier ou supprimer. */
 export default function DecksScreen() {
   const router = useRouter();
-  const { decks, isLoggedIn, renameDeck, deleteDeck, syncError } = useDecks();
+  const { decks, isLoggedIn, renameDeck, deleteDeck, syncError, missingBackupDecks, restoreBackupDecks } =
+    useDecks();
 
   // Deck en cours de renommage, et le texte tapé.
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -42,6 +43,15 @@ export default function DecksScreen() {
 
         {/* Problème d'enregistrement sur le serveur (les decks restent sur cet appareil) */}
         {isLoggedIn && syncError && <Text style={[styles.muted, { color: '#ff6b6b' }]}>{syncError}</Text>}
+
+        {/* Decks gardés dans ce navigateur mais absents du compte : les récupérer */}
+        {isLoggedIn && missingBackupDecks.length > 0 && (
+          <Pressable style={styles.addButton} onPress={restoreBackupDecks} accessibilityRole="button">
+            <Text style={styles.addText}>
+              ♻️ Récupérer {missingBackupDecks.length} deck{missingBackupDecks.length > 1 ? 's' : ''} de ce navigateur
+            </Text>
+          </Pressable>
+        )}
 
         {!isLoggedIn ? (
           <Text style={styles.text}>Connecte-toi pour créer et utiliser des decks.</Text>

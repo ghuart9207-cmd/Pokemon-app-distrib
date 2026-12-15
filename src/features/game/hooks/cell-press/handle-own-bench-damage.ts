@@ -1,4 +1,5 @@
-import { getKOPenalty, getTalentDamageReduction } from '@/features/game/rules';
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
+import { getPokemonKOPenalty, getTalentDamageReduction } from '@/features/game/rules';
 import type { BoardState } from '@/features/game/types';
 import type { CellPressContext } from './cell-press-context';
 
@@ -63,8 +64,8 @@ export function handleOwnBenchDamage(context: CellPressContext, cellName: string
   }
 
   // K.O.
-  const penalty = getKOPenalty(target.card.stage, target.card.variant);
-  const discarded = [target.card, ...(target.attachedTool ? [target.attachedTool] : [])];
+  const penalty = getPokemonKOPenalty(target);
+  const discarded = [...getPokemonCards(target), ...(target.attachedTool ? [target.attachedTool] : [])];
 
   nextBoard[cellName] = null;
   prepareKOEnergyMove(target, nextBoard);

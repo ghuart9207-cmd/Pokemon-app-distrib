@@ -41,6 +41,7 @@ export const MODIFIER_ACTIONS = [
   'poisonDamage',
   'burnDamage',
   'retreatDespiteConditions',
+  'koPenalty',
   'whenPlayed',
 ] as const;
 
@@ -159,6 +160,7 @@ export function matchesPokemonFilter(
   }
   if (filter.stages?.length && !filter.stages.includes(pokemon.card.stage)) return false;
   if (filter.variants?.length && !filter.variants.includes(pokemon.card.variant)) return false;
+  if (filter.ultraChimere !== undefined && Boolean(pokemon.card.ultraChimere) !== filter.ultraChimere) return false;
   if (filter.hasEnergyType && !pokemon.energies.includes(filter.hasEnergyType)) return false;
   if (filter.hasEnergy && pokemon.energies.length === 0) return false;
   if (filter.damaged && pokemon.currentHp >= getMaxHpForFilter(pokemon)) return false;
@@ -312,6 +314,8 @@ export function describeModifier(modifier: ScriptModifier): string {
       return `la Brûlure lui inflige ${amount} dégâts de plus`;
     case 'retreatDespiteConditions':
       return 'peut battre en retraite même Endormi ou Paralysé';
+    case 'koPenalty':
+      return amount >= 0 ? `s'il est K.O. : +${amount} dégâts mortels` : `s'il est K.O. : ${amount} dégâts mortels`;
     case 'whenPlayed':
       return 'effet quand il est joué';
   }
@@ -371,6 +375,25 @@ export function getScriptBoost(pokemon: PokemonInPlay, attackName: string): numb
         !modifier.vs &&
         (!modifier.attackName || normalize(modifier.attackName) === normalize(attackName))
     )
+    .reduce((total, modifier) => total + (modifier.amount ?? 0), 0);
+}
+
+/**
+ * Boosts « seulement contre … » (`vs`) quand l'attaque touche directement le JOUEUR adverse.
+ * Le joueur compte comme le Pokémon ACTIF (colonne vide en face) : seuls les `vs` sans contrainte
+ * sur le Pokémon lui-même (rien, ou seulement `position: 'active'`) s'appliquent.
+ */
+export function getScriptBoostVsPlayer(attacker: PokemonInPlay | null | undefined, attackName: string): number {
+  if (!attacker) return 0;
+  return getActiveModifiers(attacker)
+    .filter((modifier) => {
+      if (modifier.kind !== 'boost' || !modifier.vs) return false;
+      if (modifier.attackName && normalize(modifier.attackName) !== normalize(attackName)) return false;
+      const keys = Object.keys(modifier.vs).filter(
+        (key) => (modifier.vs as Record<string, unknown>)[key] !== undefined
+      );
+      return keys.every((key) => key === 'position') && (modifier.vs.position ?? 'active') === 'active';
+    })
     .reduce((total, modifier) => total + (modifier.amount ?? 0), 0);
 }
 
@@ -717,6 +740,8 @@ export type ScriptCountContext = {
   // count 'knockedOut' : journal des K.O. et tour en cours
   knockouts?: KnockoutRecord[];
   turnId?: number;
+  // count 'round' : manche en cours
+  round?: number;
 };
 
 function sidePlayers(per: ScriptCount, player: Player): Player[] {
@@ -749,6 +774,13 @@ export function computeScriptCount(per: ScriptCount, context: ScriptCountContext
       const source = context.sourceCell ? context.board[context.sourceCell] : null;
       return source?.lastAttackDamage ?? 0;
     }
+
+    case 'round':
+      return context.round ?? 0;
+
+    // le joueur 1 joue aux manches 1, 3, 5… ; le joueur 2 aux manches 2, 4, 6…
+    case 'turn':
+      return context.player === 1 ? Math.ceil((context.round ?? 0) / 2) : Math.floor((context.round ?? 0) / 2);
 
     case 'knockedOut': {
       if (context.turnId === undefined) return 0;

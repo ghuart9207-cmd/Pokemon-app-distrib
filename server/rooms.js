@@ -54,6 +54,8 @@ function createRoomManager() {
       playerId: player.id,
       pseudo: player.pseudo,
       avatarUrl: player.avatar_url,
+      // cartes spéciales achetées en boutique (affichées aussi chez l'adversaire)
+      skins: player.skins || [],
       connected: true,
       socket: null,
     };
@@ -97,6 +99,7 @@ function createRoomManager() {
       Object.assign(room.seats[existingSeat], {
         pseudo: player.pseudo,
         avatarUrl: player.avatar_url,
+        skins: player.skins || [],
         connected: true,
       });
       roomOfPlayer.set(player.id, room.code);
@@ -180,7 +183,7 @@ function createRoomManager() {
     return [1, 2].map((seat) => {
       const s = room.seats[seat];
       return s
-        ? { seat, pseudo: s.pseudo, avatarUrl: s.avatarUrl, connected: s.connected }
+        ? { seat, pseudo: s.pseudo, avatarUrl: s.avatarUrl, skins: s.skins || [], connected: s.connected }
         : null;
     });
   }

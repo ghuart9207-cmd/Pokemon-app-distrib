@@ -15,3 +15,4 @@ export * from './bandeauchoix';
 export * from './nettoyagedeterrain';
 export * from './potionmax';
 export * from './echangemultiple';
+export * from './pokeball';

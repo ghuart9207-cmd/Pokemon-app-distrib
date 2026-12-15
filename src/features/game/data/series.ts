@@ -7,7 +7,7 @@ import {
 } from './gardiens-ascendants';
 import { POCKET_POKEMON_CARDS, POCKET_TRAINER_CARDS } from './tcg-pocket';
 import { ULTRA_PRISME_POKEMON_CARDS, ULTRA_PRISME_TRAINER_CARDS } from './ultra-prisme';
-
+import { SOLEILETLUNE_POKEMON_CARDS, SOLEILETLUNE_TRAINERS_CARDS } from './soleiletlune';
 /** Une extension = un panneau repliable dans le choix du deck. */
 export type CardExtensionInfo = {
   id: string;
@@ -61,6 +61,12 @@ export const CARD_SERIES: Record<CardSeries, CardSeriesInfo> = {
       label: 'Ultra Prisme',
       pokemon: ULTRA_PRISME_POKEMON_CARDS,
       trainers: ULTRA_PRISME_TRAINER_CARDS,
+    },
+    {
+      id: 'soleil-lune',
+      label: 'Soleil et Lune',
+      pokemon: SOLEILETLUNE_POKEMON_CARDS,
+      trainers: SOLEILETLUNE_TRAINERS_CARDS,
     },
   ]),
   'tcg-pocket': createSeries('tcg-pocket', 'Pokémon TCG Pocket', [

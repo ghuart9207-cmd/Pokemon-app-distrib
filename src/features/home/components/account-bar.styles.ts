@@ -29,9 +29,10 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textMuted,
   },
+  // « Se déconnecter » puis « Modifier mon profil » en dessous
   links: {
-    flexDirection: 'row',
-    gap: 14,
+    alignItems: 'flex-end',
+    gap: 4,
   },
   link: {
     fontFamily: FONTS.button,

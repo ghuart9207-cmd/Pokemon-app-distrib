@@ -1,6 +1,7 @@
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import {
   doesToolAttackerShieldPreventDamage,
-  getKOPenalty,
+  getPokemonKOPenalty,
   hasScriptImmunity,
   isTalentNegated,
 } from '@/features/game/rules';
@@ -117,12 +118,12 @@ export function useGameCombatSupport({
       return false;
     }
 
-    const penalty = getKOPenalty(attacker.card.stage, attacker.card.variant);
+    const penalty = getPokemonKOPenalty(attacker);
     newBoard[attackerCell] = null;
     prepareKOEnergyMove(attacker, newBoard);
 
     const discardedCards = [
-      attacker.card,
+      ...getPokemonCards(attacker),
       ...(attacker.attachedTool ? [attacker.attachedTool] : []),
     ];
 

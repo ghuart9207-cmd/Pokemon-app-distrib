@@ -1,3 +1,4 @@
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import {
   addFreeReplacementToken,
   getPokemonPlacementKey,
@@ -86,7 +87,7 @@ export function handleCoinReturnToHand(
     setPlayer1Hand((hand) => [
       ...hand,
 
-      target.card,
+      ...getPokemonCards(target),
 
       ...(target.attachedTool ? [target.attachedTool] : []),
     ]);
@@ -94,7 +95,7 @@ export function handleCoinReturnToHand(
     setPlayer2Hand((hand) => [
       ...hand,
 
-      target.card,
+      ...getPokemonCards(target),
 
       ...(target.attachedTool ? [target.attachedTool] : []),
     ]);

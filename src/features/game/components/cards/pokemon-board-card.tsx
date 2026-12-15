@@ -1,3 +1,4 @@
+import { AttackCost, EnergyList, EnergySymbol } from '@/features/game/components/cards/energy-symbols';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { getPokemonMaxHp } from '@/features/game/rules';
@@ -140,7 +141,7 @@ export function PokemonBoardCard({ pokemon, onToolPress }: PokemonBoardCardProps
           <View key={`${attack.name}-${index}`} style={sharedStyles.miniAttackBlock}>
             <View style={sharedStyles.miniAttackRow}>
               <Text style={sharedStyles.miniAttackName} numberOfLines={1}>
-                {formatAttackCost(attack)} {attack.name}
+                <AttackCost attack={attack} /> {attack.name}
               </Text>
               <Text style={sharedStyles.miniAttackDamage}>{attack.damage}</Text>
             </View>
@@ -153,10 +154,10 @@ export function PokemonBoardCard({ pokemon, onToolPress }: PokemonBoardCardProps
 
       <View style={sharedStyles.miniCardBottom}>
         <Text style={sharedStyles.miniCardEnergy}>
-          Énergies : {formatEnergies(pokemon.energies) || '—'}
+          Énergies : <EnergyList energies={pokemon.energies} empty="—" />
         </Text>
         <Text style={sharedStyles.miniCardRetreat}>
-          Retraite : ◇{pokemon.card.retreatCost}
+          Retraite : <EnergySymbol type="incolore" />{pokemon.card.retreatCost}
         </Text>
       </View>
 

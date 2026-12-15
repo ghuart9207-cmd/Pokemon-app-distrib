@@ -112,7 +112,7 @@ export function useOpponentAI(rawGame: GameApi, enabled: boolean) {
     if (script && (script.chooser ?? script.player) === 2) {
       if (script.stage === 'optional') game.answerScriptOptional(true);
       else if (script.stage === 'card') game.answerScriptCard(game.scriptCardChoices?.length ? 0 : -1);
-      else if (script.stage === 'attack') game.answerScriptCard(0);
+      else if (script.stage === 'attack' || script.stage === 'choice' || script.stage === 'evolution') game.answerScriptCard(0);
       else if (script.stage === 'target' || script.stage === 'destination') clickNext(game, memory, ALL_CELLS);
       return true;
     }
@@ -154,7 +154,7 @@ export function useOpponentAI(rawGame: GameApi, enabled: boolean) {
     }
 
     if (answerPrompts(game, memory)) {
-      if (memory.stuck > MAX_STUCK_TICKS) game.handleEndTurn();
+      if (memory.stuck > MAX_STUCK_TICKS) endTurnSafely(game);
       return;
     }
 
@@ -195,6 +195,18 @@ export function useOpponentAI(rawGame: GameApi, enabled: boolean) {
     }
 
     // 3) Fin du tour
-    game.handleEndTurn();
+    endTurnSafely(game);
   }
+}
+
+/**
+ * Fin du tour du bot. Si un effet est resté en cours (le bot n'a pas su le terminer),
+ * on l'annule d'abord : sinon « Fin du tour » serait bloqué et la partie resterait figée.
+ */
+function endTurnSafely(game: GameApi) {
+  if (game.effectInProgress && game.canCancelEffect) {
+    game.cancelEffect();
+    return; // la fin du tour sera demandée au prochain passage
+  }
+  game.handleEndTurn();
 }

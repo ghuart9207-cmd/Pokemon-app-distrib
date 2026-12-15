@@ -30,7 +30,7 @@ export function HandPokemonPreview({
           : `👀 Main du joueur ${owner} — consultation seulement`}
       </Text>
       <View style={sharedStyles.handPokemonPressable}>
-        <PokemonHandCard card={card} />
+        <PokemonHandCard card={card} skinOwner={owner} />
       </View>
       <SummonChoicePreview card={card} summonChoices={summonChoices} />
     </View>

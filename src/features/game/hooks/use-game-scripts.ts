@@ -1,6 +1,9 @@
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  addFreeReplacementToken,
+  getPokemonPlacementKey,
   applySpecialConditions,
   applySpecialConditionsToPlayer,
   canAttachEnergyFromSource,
@@ -9,7 +12,7 @@ import {
   describeModifier,
   getActiveModifiers,
   getDefaultScriptSide,
-  getKOPenalty,
+  getPokemonKOPenalty,
   getOpponentPlacementDamage,
   getPokemonMaxHp,
   getRecoverableCards,
@@ -29,6 +32,8 @@ import {
   syncAuraModifiers,
 } from '@/features/game/rules';
 import { CARD_SERIES_LIST, type CardSeriesInfo } from '@/features/game/data';
+import { HIDDEN_POKEMON_CARDS } from '@/features/game/data/hidden-cards';
+import { matchesSummonFilter } from '@/features/game/rules/script-cards';
 import type {
   BoardState,
   EnergyType,
@@ -39,12 +44,16 @@ import type {
   PlayerStatusState,
   PokemonInPlay,
   ScriptBlock,
+  ScriptTargetFilter,
   SetState,
   TrainerCard,
 } from '@/features/game/types';
 
 type UseGameScriptsOptions = {
   board: BoardState;
+  // count 'round' et action attackAgain
+  round: number;
+  setRemainingAttackPaths: SetState<string[][]>;
   currentPlayer: Player;
   turnId: number;
   setBoard: SetState<BoardState>;
@@ -85,9 +94,24 @@ type UseGameScriptsOptions = {
   startPokemonCoinFlip: (cellName: string, coinCount: number) => void;
   startTrainerCoinFlip: (trainer: TrainerCard, player: Player, coinCount: number) => void;
   prepareKOEnergyMove: (pokemon: PokemonInPlay, boardAfterKO: BoardState) => boolean;
+  // returnToHand avec replacement: 'free' (repose gratuite, sans Énergie)
+  setFreeReplacementTokens: SetState<Record<string, number>>;
+  setPokemonPlacementLocks: SetState<Record<string, number>>;
 };
 
 const PLAYER_TARGET = (player: Player) => `joueur-${player}`;
+
+/**
+ * Le joueur peut-il être visé malgré ce `filter` ?
+ * Le joueur compte comme un Pokémon : quand la colonne en face est vide, il est le Pokémon ACTIF ;
+ * sinon, il fait partie du BANC (banc = tous les Pokémon sauf l'actif).
+ * Donc pas de filtre, ou seulement `position` → oui (selon la colonne) ; tout autre filtre → non.
+ */
+function filterAllowsPlayer(filter: ScriptTargetFilter | undefined) {
+  if (!filter) return true;
+  const keys = Object.keys(filter).filter((key) => (filter as Record<string, unknown>)[key] !== undefined);
+  return keys.length === 1 && keys[0] === 'position';
+}
 
 /** Actions qui demandent une case d'arrivée (`to`). */
 const DESTINATION_ACTIONS: ScriptBlock['action'][] = ['switch', 'moveEnergy', 'moveDamage', 'swapDamage'];
@@ -118,7 +142,8 @@ function removeEnergies(list: EnergyType[], removed: EnergyType[]): EnergyType[]
 function findPokemonCardByName(name: string, series: CardSeriesInfo) {
   const clean = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const wanted = clean(name);
-  const lists = [series.pokemon, ...CARD_SERIES_LIST.map((other) => other.pokemon)];
+  // + les cartes cachées (jamais dans les decks, seulement invoquées / évoluées par un effet)
+  const lists = [series.pokemon, ...CARD_SERIES_LIST.map((other) => other.pokemon), HIDDEN_POKEMON_CARDS];
 
   for (const list of lists) {
     const found =
@@ -510,7 +535,10 @@ export function useGameScripts(options: UseGameScriptsOptions) {
 
     const toBlock = destinationBlock(block);
     return getCandidates(script, toBlock, working).filter((cell) => {
-      if (sources.includes(cell)) return false;
+      // Un Pokémon ne s'envoie rien à lui-même… sauf moveEnergy depuis PLUSIEURS Pokémon
+      // (ex : Major Bob « toutes les Énergies de vos Pokémon vers Raichu ») : Raichu peut recevoir,
+      // il garde simplement les siennes.
+      if (sources.includes(cell) && !(block.action === 'moveEnergy' && sources.length > 1)) return false;
       const pokemon = working[cell];
       if (block.action === 'moveEnergy' && pokemon && !canAttachEnergyFromSource(pokemon, 'field')) return false;
       return true;
@@ -562,7 +590,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
       // (dégâts, marqueurs et états spéciaux seulement, et sans contrainte `filter`).
       const playerCanBeHit =
         (block.action === 'damage' || block.action === 'counters' || block.action === 'condition') &&
-        !block.target?.filter;
+        filterAllowsPlayer(block.target?.filter);
 
       return players.flatMap((player) => {
         const cell = activeCellInSourceColumn(working, script.sourceCell!, player);
@@ -571,6 +599,13 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         return playerCanBeHit ? [PLAYER_TARGET(player)] : [];
       });
     }
+
+    // Le joueur adverse est-il l'actif (colonne vide en face du Pokémon source) ?
+    const playerIsActive = (player: Player) => {
+      if (!script.sourceCell) return false;
+      const cell = activeCellInSourceColumn(working, script.sourceCell, player);
+      return !cell || !working[cell];
+    };
 
     const pokemonCells = Object.entries(working)
       .filter(([cell, pokemon]) => {
@@ -584,15 +619,41 @@ export function useGameScripts(options: UseGameScriptsOptions) {
     // Sur ce plateau, les joueurs comptent comme des Pokémon : pour des dégâts, des marqueurs
     // ou un état spécial « sur l'un des Pokémon de l'adversaire », on peut aussi cliquer sur
     // le JOUEUR (sauf avec un `filter`, ou target.includePlayer: false).
+    // `who: 'all'` avec `position` : le joueur est touché comme les autres Pokémon de cette position
+    // (ex : « 20 dégâts à chacun des Pokémon de banc adverses » → le joueur aussi s'il n'est pas l'actif).
+    const position = block.target?.filter?.position;
+    if (
+      who === 'all' &&
+      position &&
+      script.sourceCell &&
+      block.target?.includePlayer !== false &&
+      filterAllowsPlayer(block.target?.filter) &&
+      (block.action === 'damage' || block.action === 'counters' || block.action === 'condition')
+    ) {
+      const hitPlayers = players
+        .filter((player) => player !== script.player)
+        .filter((player) => (position === 'active') === playerIsActive(player));
+      return [...pokemonCells, ...hitPlayers.map(PLAYER_TARGET)];
+    }
+
     const playerCanBeChosen =
       who === 'chosen' &&
       block.target?.includePlayer !== false &&
-      !block.target?.filter &&
+      filterAllowsPlayer(block.target?.filter) &&
       (block.action === 'damage' || block.action === 'counters' || block.action === 'condition');
 
-    return playerCanBeChosen
-      ? [...pokemonCells, ...players.filter((player) => player !== script.player).map(PLAYER_TARGET)]
-      : pokemonCells;
+    if (!playerCanBeChosen) return pokemonCells;
+
+    const opponents = players.filter((player) => player !== script.player);
+
+    // Avec `position` : le joueur est l'actif si la colonne en face est vide, sinon il est du banc.
+    if (position) {
+      if (!script.sourceCell) return pokemonCells;
+      const matching = opponents.filter((player) => (position === 'active') === playerIsActive(player));
+      return [...pokemonCells, ...matching.map(PLAYER_TARGET)];
+    }
+
+    return [...pokemonCells, ...opponents.map(PLAYER_TARGET)];
   }
 
   // ---------------------------------------------------------------
@@ -601,8 +662,8 @@ export function useGameScripts(options: UseGameScriptsOptions) {
 
   /** Met le Pokémon K.O. : pénalité, cartes et Énergies à la défausse. */
   function knockOut(working: BoardState, cell: string, pokemon: PokemonInPlay): number {
-    const penalty = getKOPenalty(pokemon.card.stage, pokemon.card.variant);
-    const discarded: GameCard[] = [pokemon.card, ...(pokemon.attachedTool ? [pokemon.attachedTool] : [])];
+    const penalty = getPokemonKOPenalty(pokemon);
+    const discarded: GameCard[] = [...getPokemonCards(pokemon), ...(pokemon.attachedTool ? [pokemon.attachedTool] : [])];
 
     working[cell] = null;
     options.prepareKOEnergyMove(pokemon, working);
@@ -885,6 +946,47 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         return `${pokemon.card.name} est affecté (${(block.conditions ?? []).join(', ')})`;
       }
 
+      case 'attackAgain': {
+        // une seule attaque en plus par tour (sinon l'attaque se relancerait sans fin)
+        if (pokemon.extraAttackTurnId === options.turnId) return `${pokemon.card.name} a déjà attaqué une deuxième fois`;
+        working[targetKey] = { ...pokemon, hasAttacked: false, extraAttackTurnId: options.turnId };
+        // il peut attaquer de nouveau tout de suite, sans casser l'ordre d'attaque
+        options.setRemainingAttackPaths((paths) =>
+          paths.length === 0 ? paths : paths.map((path) => (path[0] === targetKey ? path : [targetKey, ...path]))
+        );
+        return `${pokemon.card.name} peut attaquer une deuxième fois`;
+      }
+
+      case 'evolve': {
+        const evolutionName = block.pokemonName ?? script.chosenEvolution ?? null;
+        const evolved = evolutionName ? findPokemonCardByName(evolutionName, options.cardSeries) : null;
+        if (!evolved) return `${script.sourceName} : Pokémon « ${evolutionName ?? '?'} » introuvable`;
+        // il garde ses dégâts (PV max du nouveau Pokémon - dégâts déjà subis)
+        const damageTaken = Math.max(0, pokemon.card.maxHp - pokemon.currentHp);
+        working[targetKey] = {
+          ...pokemon,
+          card: evolved,
+          // la carte d'avant reste sous lui (défaussée avec lui s'il est mis K.O.)
+          evolvedFrom: [...(pokemon.evolvedFrom ?? []), pokemon.card],
+          currentHp: Math.max(1, evolved.maxHp - damageTaken),
+          // en évoluant, il guérit de ses états spéciaux
+          poisoned: false,
+          poisonSourcePlayer: null,
+          poisonCounters: undefined,
+          burned: false,
+          burnSourcePlayer: null,
+          burnTriggersRemaining: 0,
+          paralyzed: false,
+          paralysisTurnsRemaining: 0,
+          confused: false,
+          confusionTurnsRemaining: 0,
+          asleep: false,
+          sleepSourcePlayer: null,
+          sleepEndPlayer: null,
+        };
+        return `${pokemon.card.name} évolue en ${evolved.name}`;
+      }
+
       case 'removeConditions': {
         working[targetKey] = {
           ...pokemon,
@@ -927,9 +1029,21 @@ export function useGameScripts(options: UseGameScriptsOptions) {
 
         (pokemon.owner === 1 ? options.setPlayer1Hand : options.setPlayer2Hand)((hand: GameCard[]) => [
           ...hand,
-          pokemon.card,
+          ...getPokemonCards(pokemon),
           ...(pokemon.attachedTool ? [pokemon.attachedTool] : []),
         ]);
+
+        // replacement: 'free' → il pourra être reposé en plus de la pose du tour, sans Énergie
+        const replacement = block.replacement ?? script.trainerCard?.returnToHandReplacement ?? 'normal';
+        if (replacement === 'free') {
+          // reposable seulement à partir du prochain tour
+          const lockKey = getPokemonPlacementKey(pokemon.owner, pokemon.card.id);
+          options.setPokemonPlacementLocks((locks: Record<string, number>) => ({ ...locks, [lockKey]: options.round }));
+          options.setFreeReplacementTokens((tokens: Record<string, number>) =>
+            addFreeReplacementToken(tokens, pokemon.owner, pokemon.card.id)
+          );
+          return `${pokemon.card.name} retourne dans la main (tu pourras le reposer dès ton prochain tour, en plus de ta pose du tour, sans Énergie)`;
+        }
         return `${pokemon.card.name} retourne dans la main`;
       }
 
@@ -1092,6 +1206,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         toCell: null,
         pickedCards: 0,
         chosenAttack: null,
+        chosenEvolution: null,
         chooser: null,
       };
     };
@@ -1122,6 +1237,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
       player2DiscardEnergies: options.player2DiscardEnergies,
       knockouts: options.knockouts,
       turnId: options.turnId,
+      round: options.round,
     });
 
     while (script.index < script.blocks.length) {
@@ -1160,6 +1276,20 @@ export function useGameScripts(options: UseGameScriptsOptions) {
       ) {
         finishBlock();
         continue;
+      }
+
+      // Choix entre plusieurs effets (boutons) : `amount` fois au maximum
+      if (block.action === 'choose') {
+        if ((block.options ?? []).length === 0 || (block.amount ?? 1) <= 0) {
+          finishBlock();
+          continue;
+        }
+        const left = block.amount ?? 1;
+        pause(
+          { ...script, stage: 'choice' },
+          `${script.sourceName} : choisis une action${left > 1 ? ` (encore ${left})` : ''}.`
+        );
+        return;
       }
 
       // Fin du tour demandée : elle aura lieu quand le script sera terminé.
@@ -1329,6 +1459,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         }
 
         for (const target of targets) {
+          if (target === toCell) continue; // le Pokémon qui reçoit garde ses propres Énergies
           const text = applyMove(block, working, target, toCell, multiplier);
           if (text) texts.push(text);
         }
@@ -1357,6 +1488,24 @@ export function useGameScripts(options: UseGameScriptsOptions) {
           return;
         }
         script = { ...script, chosenAttack: attacks[0].name };
+      }
+
+      // 3 quater) evolve avec `pokemon` : choisir l'évolution
+      if (block.action === 'evolve' && !block.pokemonName && targets.length > 0 && !script.chosenEvolution) {
+        const choices = getEvolutionChoices(block, working[targets[0]]?.card.name ?? null);
+        if (choices.length === 0) {
+          texts.push(`${script.sourceName} : aucune évolution possible`);
+          finishBlock();
+          continue;
+        }
+        if (choices.length > 1) {
+          pause(
+            { ...script, stage: 'evolution', chosenCells: targets },
+            `${script.sourceName} : choisis en quoi ${working[targets[0]]?.card.name} évolue.`
+          );
+          return;
+        }
+        script = { ...script, chosenEvolution: choices[0].name };
       }
 
       // 4) Effet
@@ -1432,6 +1581,37 @@ export function useGameScripts(options: UseGameScriptsOptions) {
    * (getScriptCardChoices) ; -1 = arrêter de reprendre des cartes.
    */
   function answerScriptCard(index: number) {
+    // evolve : `index` = place du Pokémon choisi pour l'évolution
+    if (pendingScript?.stage === 'evolution') {
+      const block = pendingScript.blocks[pendingScript.index];
+      const cell = pendingScript.chosenCells?.[0];
+      const choice = getEvolutionChoices(block, cell ? (board[cell]?.card.name ?? null) : null)[index];
+      if (!choice) return;
+      setPendingScript({ ...pendingScript, stage: 'run', chosenEvolution: choice.name });
+      return;
+    }
+
+    // choose : `index` = place du choix ; -1 = « Terminer » (plus aucune action)
+    if (pendingScript?.stage === 'choice') {
+      const block = pendingScript.blocks[pendingScript.index];
+      const chosen = index >= 0 ? block?.options?.[index] : undefined;
+      const left = (block?.amount ?? 1) - 1;
+      const before = pendingScript.blocks.slice(0, pendingScript.index + 1);
+      const after = pendingScript.blocks.slice(pendingScript.index + 1);
+      // le choix est inséré juste après, puis (s'il en reste) un nouveau choix
+      const inserted = chosen
+        ? [...chosen.script, ...(left > 0 ? [{ ...block, amount: left }] : [])]
+        : [];
+      setPendingScript({
+        ...pendingScript,
+        stage: 'run',
+        blocks: [...before, ...inserted, ...after],
+        index: pendingScript.index + 1,
+        optionalAnswer: undefined,
+      });
+      return;
+    }
+
     // blockAttack : `index` = place de l'attaque dans la liste.
     if (pendingScript?.stage === 'attack') {
       const attackName = getScriptAttackChoices(pendingScript)[index];
@@ -1465,7 +1645,26 @@ export function useGameScripts(options: UseGameScriptsOptions) {
   }
 
   /** blockAttack : noms des attaques du Pokémon ciblé. */
+  /** evolve avec `pokemon` : les Pokémon de la série possibles (sauf lui-même). */
+  function getEvolutionChoices(block: ScriptBlock | undefined, currentName: string | null) {
+    if (!block?.pokemon) return [];
+    return options.cardSeries.pokemon.filter(
+      (card) => matchesSummonFilter(card, block.pokemon) && card.name !== currentName
+    );
+  }
+
   function getScriptAttackChoices(script: PendingScript | null): string[] {
+    // evolve : les évolutions possibles
+    if (script?.stage === 'evolution') {
+      const cell = script.chosenCells?.[0];
+      return getEvolutionChoices(script.blocks[script.index], cell ? (board[cell]?.card.name ?? null) : null).map(
+        (card) => `${card.name} (${card.maxHp} PV)`
+      );
+    }
+    // choose : les libellés des choix
+    if (script?.stage === 'choice') {
+      return script.blocks[script.index]?.options?.map((option) => option.label) ?? [];
+    }
     if (!script || script.stage !== 'attack') return [];
     const cell = script.chosenCells?.[0];
     const pokemon = cell ? board[cell] : null;
@@ -1494,7 +1693,45 @@ export function useGameScripts(options: UseGameScriptsOptions) {
     return getCandidates(pendingScript, block, board).includes(key) && !(pendingScript.chosenCells ?? []).includes(key);
   }
 
+  /**
+   * Une carte Dresseur « script » a-t-elle au moins une cible ?
+   * On regarde le premier bloc qui demande de choisir une cible (ex : Erika → un Pokémon Plante blessé).
+   */
+  function scriptTrainerHasTarget(card: TrainerCard, player: Player): boolean {
+    const blocks = card.script ?? [];
+    const block = blocks.find(
+      (candidate) =>
+        !!candidate.target &&
+        (candidate.target.who ?? 'chosen') === 'chosen' &&
+        candidate.action !== 'summon'
+    );
+    if (!block) return true;
+
+    const script: PendingScript = {
+      player,
+      sourceName: card.name,
+      sourceCell: null,
+      trainerCard: card,
+      blocks,
+      index: 0,
+      stage: 'run',
+      chosenCells: [],
+      turnId: 0,
+    };
+
+    let candidates = getCandidates(script, block, board);
+    // Soin : seulement les Pokémon qui ont des dégâts.
+    if (block.action === 'heal') {
+      candidates = candidates.filter((cell) => {
+        const pokemon = board[cell];
+        return !!pokemon && pokemon.currentHp < getPokemonMaxHp(pokemon);
+      });
+    }
+    return candidates.length > 0;
+  }
+
   return {
+    scriptTrainerHasTarget,
     handleScriptPlayerPress,
     canScriptSelectPlayer,
     answerScriptOptional,

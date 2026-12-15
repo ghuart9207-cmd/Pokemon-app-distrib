@@ -1,3 +1,4 @@
+import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import { addFreeReplacementToken, getPokemonMaxHp, isHealBlocked } from '@/features/game/rules';
 import type {
   BoardState,
@@ -79,7 +80,7 @@ export function healAllAndReturnToHand(
   }
 
   const returnedCards = [
-    attacker.card,
+    ...getPokemonCards(attacker),
     ...(attacker.attachedTool ? [attacker.attachedTool] : []),
   ];
 

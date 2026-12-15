@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/features/auth/auth-context';
@@ -7,6 +7,9 @@ import { useAuth } from '@/features/auth/auth-context';
 import { AccountBar } from '../components/account-bar';
 import { Leaderboard } from '../components/leaderboard';
 import { MatchHistoryButton } from '../components/match-history-button';
+import { ShopButton } from '../components/shop-button';
+import { CalendarButton, QuestsButton, RankedButton } from '../components/reward-buttons';
+import { MessagesPanel } from '../components/messages-panel';
 import { OnlinePlayers } from '../components/online-players';
 import { styles } from './home-screen.styles';
 
@@ -73,7 +76,12 @@ export default function HomeScreen() {
         </Text>
 
         {!playersOnSide && <OnlinePlayers />}
+        {!playersOnSide && <MessagesPanel />}
         {!playersOnSide && <MatchHistoryButton />}
+        {!playersOnSide && <ShopButton />}
+        {!playersOnSide && <CalendarButton />}
+        {!playersOnSide && <QuestsButton />}
+        {!playersOnSide && <RankedButton />}
 
         <View style={styles.buttons}>
           <Pressable
@@ -120,6 +128,20 @@ export default function HomeScreen() {
           >
             <Text style={styles.onlineText}>🎓 Didacticiel</Text>
           </Pressable>
+
+          {/* Administration : seulement pour les pseudos de ADMIN_PSEUDOS (server/.env) */}
+          {player?.isAdmin && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.onlineButton,
+                pressed && styles.onlineButtonPressed,
+              ]}
+              onPress={() => router.push('/admin')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.onlineText}>🛠️ Administration</Text>
+            </Pressable>
+          )}
         </View>
 
         {!rankingOnSide && <Leaderboard />}
@@ -128,8 +150,19 @@ export default function HomeScreen() {
       {/* Joueurs connectés : colonne à gauche, centrée en hauteur */}
       {playersOnSide && (
         <View style={styles.sidePlayers} pointerEvents="box-none">
-          <OnlinePlayers />
-          <MatchHistoryButton />
+          {/* défile si la colonne est plus haute que l'écran */}
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 12, paddingVertical: 12 }}
+            showsVerticalScrollIndicator={false}
+          >
+            <OnlinePlayers />
+            <MessagesPanel />
+            <MatchHistoryButton />
+            <ShopButton />
+            <CalendarButton />
+            <QuestsButton />
+            <RankedButton />
+          </ScrollView>
         </View>
       )}
 

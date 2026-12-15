@@ -84,6 +84,11 @@ export function createOnlineGame(game: GameApi, send: SendAction): GameApi {
     undoTurn: () => send('undoTurn', []),
     answerScriptOptional: (accept: boolean) => send('scriptOptional', [accept]),
     answerScriptCard: (index: number) => send('scriptCard', [index]),
+    // Talent depuis la défausse (ex : Renouveau de Darkrai GX)
+    handleDiscardCardPress: (card: GameCard, index: number, player: Player) =>
+      send('discardTalent', [card.id, index, player]),
+    // Annuler l'effet en cours
+    cancelEffect: () => send('cancelEffect', []),
     chooseDragonEnergy: (energy: Parameters<GameApi['chooseDragonEnergy']>[0]) =>
       send('dragonEnergy', [energy]),
 
@@ -202,6 +207,21 @@ export function applyAction(action: OnlineAction, game: GameApi): void {
       // Seul le joueur du script répond à sa question.
       if (!game.pendingScript || (game.pendingScript.chooser ?? game.pendingScript.player) !== action.from) return;
       return game.answerScriptOptional(Boolean(first));
+    case 'discardTalent': {
+      const player = third as Player;
+      const discard = player === 1 ? game.player1Discard : game.player2Discard;
+      const index = Number(second);
+      const card =
+        discard[index]?.id === String(first)
+          ? discard[index]
+          : discard.find((candidate: GameCard) => candidate.id === String(first));
+      if (!card) return;
+      return game.handleDiscardCardPress(card, discard.indexOf(card), player);
+    }
+    case 'cancelEffect':
+      // Seul le joueur dont c'est le tour peut annuler son effet.
+      if (action.from !== game.currentPlayer) return;
+      return game.cancelEffect();
     case 'scriptCard':
       // Seul le joueur du script choisit la carte de sa défausse.
       if (!game.pendingScript || (game.pendingScript.chooser ?? game.pendingScript.player) !== action.from) return;

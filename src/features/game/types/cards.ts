@@ -298,6 +298,8 @@ export type PokemonCard = {
   name: string;
   stage: Stage;
   variant: CardVariant;
+  // facultatif : Ultra-Chimère (s'ajoute au stade et au variant)
+  ultraChimere?: boolean;
   type: EnergyType;
   dragonEnergyTypes?: [EnergyType, EnergyType];
   maxHp: number;
@@ -387,6 +389,8 @@ export type TrainerTargetFilter = {
   stages?: Stage[];
   // Variante : ['gx', 'ex'], ['normal']…
   variants?: CardVariant[];
+  // true : seulement les Ultra-Chimères ; false : seulement les autres
+  ultraChimere?: boolean;
   // Doit avoir au moins une Énergie attachée.
   hasEnergy?: boolean;
   // Doit avoir au moins une Énergie de ce type attachée.

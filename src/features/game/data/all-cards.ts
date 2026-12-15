@@ -1,5 +1,5 @@
 import type { PokemonCard, TrainerCard } from '@/features/game/types';
-import { anchwatt, araqua, azumarill, bacabouh, bombydou, bourrinos, brutapode, bruyvernegx, chrysacier, coatox, coxy, crabagarre, crabominable, darkraigx, diancie, dimoret, elekable, farfuret, feuillajou, flamajou, flotajou, flotoutan, gardevoirgx, goupixdalola, grotadmorvdalolagx, hoothoot, hypocean, hypotrempe, karaclee, kirlia, lamperoie, lampignon, leviator, lougaroc, lougaroc2, lougarocgx, lucario, marill, marshadowgx, miaouss, mistigrix, mystherbe, nounourson, ohmassacre, porygon, psytigri, qulbutoke, rattatacdalola, rattatadalola, rhinocorne, rhinoferos, riolu, scobolide, seleroc, sepiatop, sepiatroce, seviper, skelenox, sonistrelle, sovkipou, spododo, tadmorvdalola, tarenbulle, tarsal, teraclope, tiboudet, togedemaru, tokotorogx, trepassable, venipatte, zygarde } from './pokemon';
+import { anchwatt, araqua, azumarill, bacabouh, bombydou, bourrinos, brutapode, bruyvernegx, chrysacier, coatox, coxy, crabagarre, crabominable, darkraigx, diancie, dimoret, elekable, farfuret, flotoutan, gardevoirgx, goupixdalola, grotadmorvdalolagx, hoothoot, hypocean, hypotrempe, karaclee, kirlia, lamperoie, lampignon, leviator, lougaroc, lougaroc2, lougarocgx, lucario, marill, marshadowgx, miaouss, mistigrix, mystherbe, nounourson, ohmassacre, porygon, psytigri, qulbutoke, rattatacdalola, rattatadalola, rhinocorne, rhinoferos, riolu, scobolide, seleroc, sepiatop, sepiatroce, seviper, skelenox, sonistrelle, sovkipou, spododo, tadmorvdalola, tarenbulle, tarsal, teraclope, tiboudet, togedemaru, tokotorogx, trepassable, venipatte, zygarde } from './pokemon';
 import { bouldeneu } from './pokemon/bouldeneu';
 import { boumata } from './pokemon/boumata';
 import { chenipan } from './pokemon/chenipan';
@@ -45,7 +45,7 @@ import { relais } from './trainers/relais';
 import { skateboard } from './trainers/skateboard-evasion';
 import { superRappel } from './trainers/super-rappel';
 import { flo } from './trainers/flo';
-import { bandeauchoix, echangemultiple, fortifiantaquatique, nettoyagedeterrain, potionmax } from './trainers';
+import { bandeauchoix, echangemultiple, fortifiantaquatique, nettoyagedeterrain, pokeball, potionmax } from './trainers';
 
 
 // Pour ajouter une carte : crée son fichier dans `pokemon/` ou `trainers/`,
@@ -63,7 +63,7 @@ export const ALL_POKEMON_CARDS: PokemonCard[] = [
   coxy,
   coxyclaque,
   scarhino,
-  feuillajou,
+ 
   feuiloutan,
   araqua,
   tarenbulle,
@@ -74,7 +74,7 @@ export const ALL_POKEMON_CARDS: PokemonCard[] = [
   reptincel,
   dracaufeuGx,
   hoohGx,
-  flamajou,
+ 
   flamoutan,
   malamandreGx,
   boumata,
@@ -87,7 +87,7 @@ export const ALL_POKEMON_CARDS: PokemonCard[] = [
   leviator,
   marill,
   azumarill,
-  flotajou,
+  
   flotoutan,
   denticrisse,
   tokopiscoGx,
@@ -150,7 +150,7 @@ export const ALL_POKEMON_CARDS: PokemonCard[] = [
   zygarde,
   miaouss,
   persian,
-  porygon,
+  
   porygonz,
   hoothoot,
   frison,
@@ -177,4 +177,5 @@ export const ALL_TRAINER_CARDS: TrainerCard[] = [
   nettoyagedeterrain,
   potionmax,
   echangemultiple,
+  pokeball,
 ];

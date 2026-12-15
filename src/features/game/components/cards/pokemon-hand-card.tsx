@@ -1,3 +1,4 @@
+import { AttackCost, EnergyList, EnergySymbol } from '@/features/game/components/cards/energy-symbols';
 import { Image, Text, View } from 'react-native';
 
 import type { PokemonCard } from '@/features/game/types';
@@ -8,14 +9,31 @@ import {
 } from '@/features/game/utils/card-labels';
 import { sharedStyles } from '@/features/game/styles/shared-styles';
 import { getTypeCardColors } from './card-colors';
+import { useCardSkinImage, type SkinOwner } from '@/features/shop/skins-context';
 
 type PokemonHandCardProps = {
   card: PokemonCard;
+  // Carte spéciale achetée en boutique (ex : Darkrai GX Full Art) : à qui appartient la carte
+  skinOwner?: SkinOwner;
 };
 
-export function PokemonHandCard({ card }: PokemonHandCardProps) {
+export function PokemonHandCard({ card, skinOwner }: PokemonHandCardProps) {
   const colors = getTypeCardColors(card.type);
   const hpWidth = '100%' as `${number}%`;
+  const skinImage = useCardSkinImage(card.id, skinOwner);
+
+  // Carte spéciale : toute la carte est remplacée par l'image achetée.
+  if (skinImage) {
+    return (
+      <View style={{ width: '100%', height: '100%', borderRadius: 14, overflow: 'hidden' }}>
+        <Image
+          source={skinImage as never}
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="stretch"
+        />
+      </View>
+    );
+  }
 
   return (
     <View
@@ -29,7 +47,9 @@ export function PokemonHandCard({ card }: PokemonHandCardProps) {
     >
       <View style={[sharedStyles.miniCardHeader, { backgroundColor: colors.header }]}>
         <View style={sharedStyles.miniCardHeaderLeft}>
-          <Text style={sharedStyles.miniCardStageBadge}>{getStageName(card.stage)}</Text>
+          <Text style={sharedStyles.miniCardStageBadge}>
+            {getStageName(card.stage)}
+          </Text>
           <View style={sharedStyles.miniCardNameRow}>
             <Text style={sharedStyles.miniCardName} numberOfLines={1}>
               {card.variant === 'gx' ? card.name.replace(/\s*-?\s*gx$/i, '') : card.name}
@@ -79,7 +99,7 @@ export function PokemonHandCard({ card }: PokemonHandCardProps) {
           <View key={`${attack.name}-${index}`} style={sharedStyles.miniAttackBlock}>
             <View style={sharedStyles.miniAttackRow}>
               <Text style={sharedStyles.miniAttackName} numberOfLines={1}>
-                {formatAttackCost(attack)} {attack.name}
+                <AttackCost attack={attack} /> {attack.name}
               </Text>
               <Text style={sharedStyles.miniAttackDamage}>{attack.damage}</Text>
             </View>
@@ -91,8 +111,8 @@ export function PokemonHandCard({ card }: PokemonHandCardProps) {
       </View>
 
       <View style={sharedStyles.miniCardBottom}>
-        <Text style={sharedStyles.miniCardEnergy}>Type : {getTypeIcon(card.type)}</Text>
-        <Text style={sharedStyles.miniCardRetreat}>Retraite : ◇{card.retreatCost}</Text>
+        <Text style={sharedStyles.miniCardEnergy}>Type : <EnergySymbol type={card.type} /></Text>
+        <Text style={sharedStyles.miniCardRetreat}>Retraite : <EnergySymbol type="incolore" />{card.retreatCost}</Text>
       </View>
     </View>
   );
