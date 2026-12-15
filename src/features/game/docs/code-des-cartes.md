@@ -5,6 +5,13 @@ Il s'écrit dans `script: [ ... ]` : une liste de **blocs**, appliqués dans l'o
 
 Les anciens effets (`effects`, `effect: 'heal30'`…) marchent toujours : le code s'ajoute à côté.
 
+## 📖 Vocabulaire du jeu (à respecter dans les textes et le code)
+
+- **Pokémon actif** : le Pokémon qui attaque ou a le talent ; côté adverse, le Pokémon juste en face (devant, dans la même colonne).
+- **Le joueur compte comme un Pokémon** : si la colonne adverse est vide, c'est le **joueur adverse** qui est le Pokémon actif (il reçoit dégâts, marqueurs et états spéciaux).
+- **Banc** : **tous les Pokémon sauf les Pokémon actifs** (devant ou derrière, peu importe la rangée). Le joueur adverse fait partie du banc quand il n'est pas l'actif.
+- **Poser un Pokémon** : toujours sur la rangée de devant (B pour le joueur 1, C pour le joueur 2) ; aller derrière (A / D) se fait seulement avec la retraite.
+
 ## ⭐ Tout se combine : le modèle d'un bloc
 
 Chaque bloc accepte **toutes** ces options en même temps. Une contrainte (`filter`) marche **partout** où il y a des Pokémon :
@@ -171,7 +178,7 @@ talent: { name: 'Mon talent', type: 'passive', effect: 'script', description: '�
 | Les deux camps | `side: 'both'` |
 | Soi-même (le Pokémon qui attaque / qui a le talent) | `who: 'self'` |
 | Le Pokémon actif (celui de la colonne) | `who: 'active'` |
-| Un Pokémon choisi en cliquant | `who: 'chosen'` (par défaut). Avec `damage`, `counters` ou `condition` (sans `filter`), on peut aussi cliquer sur le **joueur** adverse ; `target: { includePlayer: false }` pour l'interdire |
+| Un Pokémon choisi en cliquant | `who: 'chosen'` (par défaut). Avec `damage`, `counters` ou `condition` (sans `filter`), on peut aussi cliquer sur le **joueur** adverse ; avec `filter: { position: 'active' }`, seulement si la colonne en face est vide (le joueur est alors l'actif) ; avec `position: 'bench'`, seulement si elle est occupée (le joueur fait alors partie du banc) ; avec `who: 'all'` + `position`, le joueur est touché lui aussi s'il est à cette position ; `target: { includePlayer: false }` pour l'interdire |
 | Plusieurs Pokémon choisis | `who: 'chosen', count: 2` |
 | Tous les Pokémon | `who: 'all'` |
 | Le joueur | `who: 'player'` (dégâts, Poison et Brûlure, `prevent` Objets / Supporters ; jamais soigné) |
@@ -368,6 +375,7 @@ talent: { name: 'Intimidation', type: 'passive', effect: 'script', description: 
 | Choisir entre plusieurs effets | `action: 'choose', amount: 2, options: [ { label: 'Invoquer', script: [ … ] }, { label: 'Faire évoluer', script: [ … ] } ]` : des boutons ; `amount` = nombre de choix au maximum (bouton « Terminer » pour s'arrêter avant) ; un même choix peut être pris plusieurs fois |
 | Invoquer un Pokémon AU CHOIX | `action: 'summon', pokemon: { maxHp: 60 }` : le Pokémon est choisi à la **préparation de la partie**, comme avant |
 | Reprendre en main (un Pokémon) | `action: 'returnToHand'` (son Outil aussi ; ses Énergies vont à la défausse ; une Invocation disparaît) |
+| … et le reposer en plus de la pose du tour (sans Énergie, dès le prochain tour) | ajoute `replacement: 'free'` dans le bloc `returnToHand` |
 | Défausser un Outil | `action: 'discardTool'` (par défaut : Pokémon adverses) |
 | Reprendre un Outil en main | `action: 'returnTool'` |
 | Pile de défausse → main | `action: 'recoverCards', amount: 2, cards: { category: ['supporter'] }` (un panneau propose les cartes, bouton « Terminer ») |

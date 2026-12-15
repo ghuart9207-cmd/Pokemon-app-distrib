@@ -9,14 +9,31 @@ import {
 } from '@/features/game/utils/card-labels';
 import { sharedStyles } from '@/features/game/styles/shared-styles';
 import { getTypeCardColors } from './card-colors';
+import { useCardSkinImage, type SkinOwner } from '@/features/shop/skins-context';
 
 type PokemonHandCardProps = {
   card: PokemonCard;
+  // Carte spéciale achetée en boutique (ex : Darkrai GX Full Art) : à qui appartient la carte
+  skinOwner?: SkinOwner;
 };
 
-export function PokemonHandCard({ card }: PokemonHandCardProps) {
+export function PokemonHandCard({ card, skinOwner }: PokemonHandCardProps) {
   const colors = getTypeCardColors(card.type);
   const hpWidth = '100%' as `${number}%`;
+  const skinImage = useCardSkinImage(card.id, skinOwner);
+
+  // Carte spéciale : toute la carte est remplacée par l'image achetée.
+  if (skinImage) {
+    return (
+      <View style={{ width: '100%', height: '100%', borderRadius: 14, overflow: 'hidden' }}>
+        <Image
+          source={skinImage as never}
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="stretch"
+        />
+      </View>
+    );
+  }
 
   return (
     <View

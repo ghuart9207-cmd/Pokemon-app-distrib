@@ -1,3 +1,4 @@
+import { EFFECT_LOCK_MESSAGE } from '@/features/game/rules/effect-lock';
 import type { CellPressContext } from './cell-press/cell-press-context';
 import { handleAttachedToolClick } from './cell-press/handle-attached-tool-click';
 import { handleBenchEnergyAttachment } from './cell-press/handle-bench-energy-attachment';
@@ -59,6 +60,10 @@ const CELL_PRESS_HANDLERS = [
   handleEnergyTransferToBench,
   // Après les autres actions en attente : elles se résolvent d'abord.
   handleAttackSummonPlacement,
+];
+
+/** Clics « normaux » (choisir un Pokémon, poser une carte) : bloqués pendant un effet en cours. */
+const FREE_CELL_PRESS_HANDLERS = [
   handleBoardPokemonSelection,
   handlePokemonPlacement,
   handleEmptyCell,
@@ -69,6 +74,15 @@ export function useGameCellInteractions(context: CellPressContext) {
     if (context.gameOver) return;
 
     for (const handler of CELL_PRESS_HANDLERS) {
+      if (handler(context, cellName)) return;
+    }
+
+    if (context.effectInProgress) {
+      context.setMessage(EFFECT_LOCK_MESSAGE);
+      return;
+    }
+
+    for (const handler of FREE_CELL_PRESS_HANDLERS) {
       if (handler(context, cellName)) return;
     }
   }

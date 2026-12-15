@@ -158,7 +158,8 @@ export function useGameScreenActions({
     return;
   }
 
-  if (player !== currentPlayer || openedDiscardPlayer !== currentPlayer) {
+  // (pas de test sur la défausse ouverte : en ligne, l'écran adverse ne l'a pas ouverte)
+  if (player !== currentPlayer) {
     setMessage("Tu peux uniquement utiliser ce Talent depuis ta propre défausse pendant ton tour.");
     return;
   }

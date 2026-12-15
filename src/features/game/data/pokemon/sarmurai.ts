@@ -1,7 +1,7 @@
 import type { PokemonCard } from '@/features/game/types';
 
 export const sarmurai: PokemonCard = {
-  id: 'sarmuraï-001',
+  id: 'sarmurai-001',
   name: 'Sarmuraï GX',
   stage: 'niveau1',
   variant: 'gx',

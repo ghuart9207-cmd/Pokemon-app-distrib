@@ -30,6 +30,9 @@ import { AvatarImage } from '@/features/auth/components/avatar-image';
 import { CARD_RATIO, ScaledCard } from '@/features/game/components/cards/scaled-card';
 import type { GameCard } from '@/features/game/types';
 import { COLORS, FONTS } from '@/features/ui/theme';
+import { fetchShop } from '@/features/shop/api';
+import type { SkinOwner } from '@/features/shop/skins-context';
+import { KANTO_BY_ID } from '@/features/home/data/kanto-pokemon';
 
 import { ProfileScene } from '../components/profile-scene';
 import {
@@ -96,7 +99,7 @@ function bestCardWidth(count: number, width: number, height: number) {
 // ---------------------------------------------------------------------
 // Les cartes affichées (taille adaptée à leur nombre)
 // ---------------------------------------------------------------------
-function Showcase({ ids }: { ids: string[] }) {
+function Showcase({ ids, skinOwner }: { ids: string[]; skinOwner?: SkinOwner }) {
   const [area, setArea] = useState({ width: 0, height: 0 });
   const cards = ids.map(findCard).filter((card): card is GameCard => card !== null);
   const { width: cardWidth, columns } = bestCardWidth(cards.length, area.width, area.height);
@@ -118,7 +121,7 @@ function Showcase({ ids }: { ids: string[] }) {
           ]}
         >
           {cards.map((card, index) => (
-            <ScaledCard key={`${card.id}-${index}`} card={card} width={cardWidth} />
+            <ScaledCard key={`${card.id}-${index}`} card={card} width={cardWidth} skinOwner={skinOwner} />
           ))}
         </View>
       )}
@@ -346,10 +349,23 @@ function ShowcaseEditor({ onClose }: { onClose: () => void }) {
 // Choix de la scène : fond, dresseur, Pokémon
 // ---------------------------------------------------------------------
 function SceneEditor({ onClose }: { onClose: () => void }) {
-  const { player, updateProfile } = useAuth();
+  const { player, updateProfile, token } = useAuth();
   const [scene, setScene] = useState<SceneChoice>(decodeScene(player?.profileScene));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Pokémon débloqués dans la boutique (les autres ne sont pas proposés)
+  const [collection, setCollection] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!token) return;
+    fetchShop(token)
+      .then((shop) => setCollection(shop.collection))
+      .catch(() => {});
+  }, [token]);
+
+  const scenePokemon = SCENE_POKEMON.filter(
+    (item) => !KANTO_BY_ID.has(item.id) || collection.includes(item.id)
+  );
 
   async function save() {
     setSaving(true);
@@ -374,11 +390,17 @@ function SceneEditor({ onClose }: { onClose: () => void }) {
             onPress={() => setScene({ ...scene, [key]: item.id })}
             style={[styles.sceneThumb, scene[key] === item.id && styles.thumbSelected]}
           >
-            <Image
-              source={item.image as never}
-              style={styles.sceneThumbImage}
-              resizeMode={contain ? 'contain' : 'cover'}
-            />
+            {item.image ? (
+              <Image
+                source={item.image as never}
+                style={styles.sceneThumbImage}
+                resizeMode={contain ? 'contain' : 'cover'}
+              />
+            ) : (
+              <View style={[styles.sceneThumbImage, { alignItems: 'center', justifyContent: 'center' }]}>
+                <Text style={{ color: COLORS.textMuted, fontSize: 28 }}>∅</Text>
+              </View>
+            )}
             <Text style={styles.cardThumbName} numberOfLines={1}>
               {item.name}
             </Text>
@@ -405,7 +427,7 @@ function SceneEditor({ onClose }: { onClose: () => void }) {
       </View>
       {picker('Fond', SCENE_BACKGROUNDS, 'background', false)}
       {picker('Dresseur', SCENE_TRAINERS, 'trainer', true)}
-      {picker('Pokémon', SCENE_POKEMON, 'pokemon', true)}
+      {picker('Pokémon', scenePokemon, 'pokemon', true)}
     </ScrollView>
   );
 }
@@ -579,7 +601,10 @@ export default function ProfileScreen() {
                 </Pressable>
               )}
             </View>
-            <Showcase ids={player.showcase ?? []} />
+            <Showcase
+              ids={player.showcase ?? []}
+              skinOwner={editable ? 'me' : (player.skins ?? [])}
+            />
           </View>
         </View>
       </ScrollView>

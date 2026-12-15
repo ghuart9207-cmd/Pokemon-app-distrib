@@ -81,7 +81,7 @@ function handleActivateSelectedCard() {
     
 >
   <View style={styles.discardPreviewPokemonSize}>
-    <PokemonHandCard card={card} />
+    <PokemonHandCard card={card} skinOwner={player} />
   </View>
 </Pressable>
                         ) : (
@@ -90,6 +90,7 @@ function handleActivateSelectedCard() {
                             disabled={false}
                             isSelected={false}
                             onPress={() => {}}
+                            skinOwner={player}
                           />
                         )}
                       </View>

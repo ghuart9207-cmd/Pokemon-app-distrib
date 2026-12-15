@@ -1,6 +1,18 @@
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
+  // Carte spéciale (boutique) : l'image prend toute la carte
+  skinCard: {
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+  },
+  skinImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+  },
+
   trainerCard: {
     width: 170,
     height: 240,

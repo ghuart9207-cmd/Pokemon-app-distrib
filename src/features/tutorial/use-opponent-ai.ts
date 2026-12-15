@@ -154,7 +154,7 @@ export function useOpponentAI(rawGame: GameApi, enabled: boolean) {
     }
 
     if (answerPrompts(game, memory)) {
-      if (memory.stuck > MAX_STUCK_TICKS) game.handleEndTurn();
+      if (memory.stuck > MAX_STUCK_TICKS) endTurnSafely(game);
       return;
     }
 
@@ -195,6 +195,18 @@ export function useOpponentAI(rawGame: GameApi, enabled: boolean) {
     }
 
     // 3) Fin du tour
-    game.handleEndTurn();
+    endTurnSafely(game);
   }
+}
+
+/**
+ * Fin du tour du bot. Si un effet est resté en cours (le bot n'a pas su le terminer),
+ * on l'annule d'abord : sinon « Fin du tour » serait bloqué et la partie resterait figée.
+ */
+function endTurnSafely(game: GameApi) {
+  if (game.effectInProgress && game.canCancelEffect) {
+    game.cancelEffect();
+    return; // la fin du tour sera demandée au prochain passage
+  }
+  game.handleEndTurn();
 }

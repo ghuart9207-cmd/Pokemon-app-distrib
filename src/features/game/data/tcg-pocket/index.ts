@@ -40,6 +40,15 @@ import { smogogotcg } from './smogogo-tcg';
 import { meltantcg } from './meltan-tcg';
 import { meltmetaltcg } from './melmetal-tcg';
 import { dracolossetcg } from './dracolosse-tcg';
+import { roucarnagetcg } from './roucarnage-tcg';
+import { canartichotcg } from './canarticho-tcg';
+import { augustetcg } from './auguste-tcg';
+import { kogatcg } from './koga-tcg';
+import { giovannitcg } from './giovanni-tcg';
+import { pierretcg } from './pierre-tcg';
+import { morganetcg } from './morgane-tcg';
+import { majorbobtcg } from './majorbob-tcg';
+
 
 // =============================================================
 // CARTES POKÉMON TCG POCKET
@@ -89,6 +98,8 @@ smogogotcg,
 meltantcg,
 meltmetaltcg,
 dracolossetcg,
+roucarnagetcg,
+canartichotcg,
 
 
 
@@ -97,6 +108,12 @@ dracolossetcg,
 export const POCKET_TRAINER_CARDS: TrainerCard[] = [
 erikatcg,
 ondinetcg,
+augustetcg,
+kogatcg,
+giovannitcg,
+pierretcg,
+morganetcg,
+majorbobtcg,
 potiontcg,
 vitesseplustcg,
 pokeballtcg,

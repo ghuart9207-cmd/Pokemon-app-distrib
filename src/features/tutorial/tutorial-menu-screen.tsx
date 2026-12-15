@@ -16,9 +16,8 @@ type Panel = {
 
 const PANELS: Panel[] = [
   { step: 1, title: 'Base du jeu', text: 'Apprends à poser tes Pokémon, attacher des Énergies et attaquer.', route: '/didacticiel-base' },
-  { step: 2, title: 'Approfondissement', text: 'Découvre les règles plus avancées.', route: '/didacticiel-approfondissement' },
-  { step: 3, title: 'Test en autonomie', text: "L'adversaire joue tout seul : à toi de jouer comme tu veux !", route: '/didacticiel-autonomie' },
-  { step: 4, title: 'Entraînement', text: 'Choisis ta série et ton deck, puis affronte l’ordinateur.', route: null },
+  { step: 2, title: 'Test en autonomie', text: "L'adversaire joue tout seul : à toi de jouer comme tu veux !", route: '/didacticiel-autonomie' },
+  { step: 3, title: 'Entraînement', text: 'Choisis ta série et ton deck, puis affronte l’ordinateur.', route: null },
 ];
 
 /** Menu du didacticiel : 4 panneaux. */

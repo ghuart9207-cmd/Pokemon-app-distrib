@@ -77,7 +77,7 @@ const ACTION_NAMES = new Set([
   'invConfirm',
 ]);
 
-function attachRealtime(httpServer, { authenticate, recordMatch }) {
+function attachRealtime(httpServer, { authenticate, recordMatch, getSkins }) {
   const manager = createRoomManager();
   const wss = new WebSocketServer({
     server: httpServer,
@@ -206,6 +206,8 @@ function attachRealtime(httpServer, { authenticate, recordMatch }) {
         switch (msg.type) {
           case 'create_room':
           case 'join_room': {
+            // cartes spéciales du joueur (à jour au moment d'entrer dans la partie)
+            if (getSkins) session.player.skins = await getSkins(session.player.id).catch(() => []);
             const result =
               msg.type === 'create_room'
                 ? manager.createRoom(session.player, msg.series, msg.ranked)

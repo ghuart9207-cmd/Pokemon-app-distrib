@@ -29,6 +29,7 @@ import {
   getScriptAttackDamageBonus,
   hasScriptAttackFlag,
   pokemonOnly,
+  getScriptBoostVsPlayer,
 } from '@/features/game/rules';
 import type {
   Attack,
@@ -2053,7 +2054,9 @@ const directSpecialConditionBonus =
     : totalDamage + directOpponentBenchBonus) +
   PlayerExtraDamage+
    directSpecialConditionBonus+
-  poisonedPlayerBonus;
+  poisonedPlayerBonus +
+  // Boosts « contre le Pokémon actif » (ex : Giovanni) : le joueur est l'actif quand la colonne est vide.
+  getScriptBoostVsPlayer(attacker, attack.name);
 
     // Talent adverse devant l'attaquant (ex : Luxray) : X dégâts de moins au joueur.
     const directDamage = Math.max(

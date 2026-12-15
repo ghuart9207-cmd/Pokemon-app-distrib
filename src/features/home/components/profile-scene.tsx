@@ -65,7 +65,7 @@ export function ProfileScene({ scene, borderRadius = 12 }: { scene: SceneChoice;
           resizeMode="contain"
         />
       )}
-      {pokemon && width > 0 && (
+      {!!pokemon?.image && width > 0 && (
         <Image
           source={pokemon.image as never}
           style={{

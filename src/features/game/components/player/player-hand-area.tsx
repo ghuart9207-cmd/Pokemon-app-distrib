@@ -78,7 +78,7 @@ export function PlayerHandArea({
                       currentPlayer !== player && sharedStyles.disabledCard,
                     ]}
                   >
-                    <PokemonHandCard card={card} />
+                    <PokemonHandCard card={card} skinOwner={player} />
                   </Pressable>
                 </View>
               ) : (
@@ -90,6 +90,7 @@ export function PlayerHandArea({
                     selectedTrainerOwner === player && selectedTrainerCard?.id === card.id
                   }
                   onPress={() => onHandCardPress(card, player)}
+                  skinOwner={player}
                 />
               )
             )

@@ -20,6 +20,7 @@
  *   POST /api/messages/:playerId  (Authorization) { body }      -> { message }
  *   GET  /api/admin/players       (admin)                       -> { players } (tous les joueurs)
  *   POST /api/admin/players/:id   (admin) { elo?, wins?, losses? } -> { player }
+ *   GET/POST /api/rewards…  calendrier de l'Avent, quêtes, récompenses Classé (voir rewards.js)
  *        Admins : pseudos listés dans ADMIN_PSEUDOS (fichier server/.env), séparés par des virgules.
  *
  * + le serveur temps réel (WebSocket sur /ws) défini dans realtime.js.
@@ -33,6 +34,8 @@ const cors = require('cors');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const mysql = require('mysql2/promise');
+const { ensureShopTables, registerShopRoutes, ownsScenePokemon, getSkinIds } = require('./shop');
+const { ensureRewardTables, registerRewardRoutes } = require('./rewards');
 const { attachRealtime } = require('./realtime');
 const { computeElo, STARTING_ELO, MAX_DAMAGE_DIFF } = require('./elo');
 
@@ -43,10 +46,10 @@ const BCRYPT_ROUNDS = 10;
 const PSEUDO_RE = /^[A-Za-z0-9_-]{3,20}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // `card:<id>`, éventuellement suivi du réglage : zoom (z) et décalage (x, y entre -1 et 1)
-const AVATAR_RE = /^card:[A-Za-z0-9+_.~-]{1,60}(\?z=\d(\.\d{1,2})?&x=-?[01](\.\d{1,2})?&y=-?[01](\.\d{1,2})?)?$/;
+const AVATAR_RE = /^card:[\p{L}\p{N} +_.~'-]{1,60}(\?z=\d(\.\d{1,2})?&x=-?[01](\.\d{1,2})?&y=-?[01](\.\d{1,2})?)?$/u;
 const SHOWCASE_MAX = 15;
 const SCENE_RE = /^bg=[a-z0-9-]{1,40}&trainer=[a-z0-9-]{1,40}&pokemon=[a-z0-9-]{1,40}$/;
-const CARD_ID_RE = /^[A-Za-z0-9+_.~-]{1,80}$/;
+const CARD_ID_RE = /^[\p{L}\p{N} +_.~'-]{1,80}$/u;
 
 /**
  * Configuration de la base. Deux façons de la définir :
@@ -142,6 +145,7 @@ function toPublicPlayer(row, { withEmail = false } = {}) {
   };
   if (withEmail) {
     player.email = row.email;
+    player.coins = row.coins ?? 0;
     // seulement pour le joueur lui-même : affiche le bouton d'administration
     player.isAdmin = isAdmin(row);
   }
@@ -193,7 +197,7 @@ async function requireAuth(req, res, next) {
 function cleanCardIds(value) {
   if (!Array.isArray(value)) return null;
   const ids = value
-    .filter((id) => typeof id === 'string' && /^[A-Za-z0-9+_~.-]{1,80}$/.test(id))
+    .filter((id) => typeof id === 'string' && CARD_ID_RE.test(id))
     .slice(0, 12);
   return JSON.stringify(ids);
 }
@@ -429,6 +433,11 @@ app.post('/api/profile', requireAuth, async (req, res, next) => {
       if (typeof scene !== 'string' || !SCENE_RE.test(scene)) {
         return res.status(400).json({ error: "La scène du profil n'est pas valide." });
       }
+      // Pokémon de la boutique : il faut l'avoir débloqué
+      const scenePokemon = /&pokemon=([a-z0-9-]+)$/.exec(scene)?.[1];
+      if (scenePokemon && !(await ownsScenePokemon(pool, req.player.id, scenePokemon))) {
+        return res.status(400).json({ error: "Tu n'as pas encore débloqué ce Pokémon." });
+      }
       columns.push('profile_scene = ?');
       values.push(scene);
     }
@@ -543,7 +552,7 @@ function requireAdmin(req, res, next) {
 app.get('/api/admin/players', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const [rows] = await pool.query(
-      'SELECT id, pseudo, avatar_url, elo, wins, losses, games_played FROM players ORDER BY elo DESC, pseudo ASC'
+      'SELECT id, pseudo, avatar_url, elo, wins, losses, games_played, coins FROM players ORDER BY elo DESC, pseudo ASC'
     );
     res.json({
       players: rows.map((row) => ({
@@ -554,6 +563,7 @@ app.get('/api/admin/players', requireAuth, requireAdmin, async (req, res, next) 
         wins: row.wins,
         losses: row.losses,
         gamesPlayed: row.games_played,
+        coins: row.coins ?? 0,
       })),
     });
   } catch (error) {
@@ -581,6 +591,7 @@ app.post('/api/admin/players/:id', requireAuth, requireAdmin, async (req, res, n
         elo: adminNumber(body.elo, 'ELO'),
         wins: adminNumber(body.wins, 'Victoires'),
         losses: adminNumber(body.losses, 'Défaites'),
+        coins: adminNumber(body.coins, 'Pièces'),
       };
     } catch (error) {
       return res.status(error.status || 400).json({ error: error.message });
@@ -599,7 +610,7 @@ app.post('/api/admin/players/:id', requireAuth, requireAdmin, async (req, res, n
     if (result.affectedRows === 0) return res.status(404).json({ error: 'Joueur inconnu.' });
 
     const [rows] = await pool.execute(
-      'SELECT id, pseudo, avatar_url, elo, wins, losses, games_played FROM players WHERE id = ?',
+      'SELECT id, pseudo, avatar_url, elo, wins, losses, games_played, coins FROM players WHERE id = ?',
       [id]
     );
     const row = rows[0];
@@ -613,6 +624,7 @@ app.post('/api/admin/players/:id', requireAuth, requireAdmin, async (req, res, n
         wins: row.wins,
         losses: row.losses,
         gamesPlayed: row.games_played,
+        coins: row.coins ?? 0,
       },
     });
   } catch (error) {
@@ -627,7 +639,7 @@ app.post('/api/admin/players/:id', requireAuth, requireAdmin, async (req, res, n
 const DECKS_MAX = 100;
 const DECKS_MAX_BYTES = 500 * 1024;
 const DECK_ID_RE = /^[A-Za-z0-9-]{1,60}$/;
-const DECK_CARD_RE = /^[A-Za-z0-9+_.~-]{1,80}$/;
+const DECK_CARD_RE = /^[\p{L}\p{N} +_.~'-]{1,80}$/u;
 
 /** Vérifie la liste envoyée par le jeu ; renvoie un message d'erreur, ou null. */
 function validateDecks(decks) {
@@ -705,6 +717,8 @@ app.get('/api/players/:id/profile', async (req, res, next) => {
     if (rows.length === 0) return res.status(404).json({ error: 'Joueur inconnu.' });
     // sans email ni réglages privés
     const { email: _email, isAdmin: _admin, ...profile } = toPublicPlayer(rows[0]);
+    // cartes spéciales (boutique) : affichées sur ses cartes du profil
+    profile.skins = await getSkinIds(pool, id);
     res.json({ profile });
   } catch (error) {
     next(error);
@@ -836,6 +850,11 @@ app.post('/api/logout', requireAuth, async (req, res, next) => {
     next(error);
   }
 });
+
+// Boutique (Pokéball du jour, évolutions) : voir shop.js
+registerShopRoutes(app, pool, requireAuth);
+// Calendrier de l'Avent, quêtes, récompenses Classé, boosters : voir rewards.js
+registerRewardRoutes(app, pool, requireAuth);
 
 app.use((req, res) => res.status(404).json({ error: 'Route introuvable.' }));
 
@@ -1001,6 +1020,8 @@ async function start() {
     await ensurePlayerColumns();
     await ensureMessagesTable();
     await ensureDecksTable();
+    await ensureShopTables(pool);
+    await ensureRewardTables(pool);
     await runOneTimeMigrations();
   } catch (error) {
     console.error('Mise à jour de la base impossible :', error.message);
@@ -1013,7 +1034,11 @@ async function start() {
     console.log(`API des comptes prête sur http://localhost:${PORT}`);
     console.log(`Parties en ligne (WebSocket) sur ws://localhost:${PORT}/ws`);
   });
-  realtime = attachRealtime(server, { authenticate: authenticateToken, recordMatch });
+  realtime = attachRealtime(server, {
+    authenticate: authenticateToken,
+    recordMatch,
+    getSkins: (playerId) => getSkinIds(pool, playerId),
+  });
 }
 
 start();

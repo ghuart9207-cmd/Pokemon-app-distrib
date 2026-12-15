@@ -12,6 +12,8 @@ export type Player = {
   eloRecord?: number;
   /** Cartes affichées sur le profil (identifiants, 15 au maximum). */
   showcase?: string[];
+  /** Cartes spéciales achetées en boutique (profil public) */
+  skins?: string[];
   /** Scène du profil : `bg=…&trainer=…&pokemon=…`. */
   profileScene?: string | null;
   createdAt: string;

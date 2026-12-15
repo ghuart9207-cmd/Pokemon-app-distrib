@@ -8,6 +8,8 @@
 //      ratio : largeur ÷ hauteur de l'image (ex : 312 × 632 → 0.49), pour la poser au sol
 // =====================================================================
 
+import { KANTO_POKEMON } from './kanto-pokemon';
+
 export type SceneItem = { id: string; name: string; image: unknown; ratio?: number };
 
 export const SCENE_BACKGROUNDS: SceneItem[] = [
@@ -24,7 +26,10 @@ export const SCENE_TRAINERS: SceneItem[] = [
 ];
 
 export const SCENE_POKEMON: SceneItem[] = [
-  { id: 'lixy', name: 'Lixy', image: require('../../../../assets/images/profil/pokemon-lixy.png'), ratio: 411 / 371 },
+  // Pas de Pokémon (choix par défaut tant que le joueur n'en a pas débloqué)
+  { id: 'aucun', name: 'Aucun', image: null },
+  // Pokémon de Kanto (débloqués dans la boutique)
+  ...KANTO_POKEMON.map(({ id, name, image, ratio }) => ({ id, name, image, ratio })),
 ];
 
 export type SceneChoice = { background: string; trainer: string; pokemon: string };

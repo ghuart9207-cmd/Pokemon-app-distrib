@@ -38,6 +38,10 @@ export type ActionName =
   | 'setupSubmit'
   | 'scriptOptional'
   | 'scriptCard'
+  // talent depuis la défausse (Darkrai GX : Renouveau)
+  | 'discardTalent'
+  // « Annuler l'effet » en cours
+  | 'cancelEffect'
   | 'restart'
   | 'restartSame'
   // égalité acceptée (ajoutée par le serveur)
@@ -60,6 +64,8 @@ export type RoomPlayer = {
   seat: Seat;
   pseudo: string;
   avatarUrl: string;
+  /** Cartes spéciales achetées en boutique (ex : margie-fullart) */
+  skins?: string[];
   connected: boolean;
 };
 

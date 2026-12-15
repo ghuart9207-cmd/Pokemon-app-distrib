@@ -194,8 +194,12 @@ export function useTutorial(rawGame: GameApi, course: TutorialCourse, onFinish: 
       return !!game.selectedCard && sameName(game.selectedCard.name, check.selectedHand);
     }
     if ('pokemonAt' in check) {
-      const pokemon = game.board[check.pokemonAt];
-      return !!pokemon && pokemon.owner === 1 && sameName(pokemon.card.name, check.name);
+      // une case précise, ou une liste de cases (le Pokémon peut être sur n'importe laquelle)
+      const cells = Array.isArray(check.pokemonAt) ? check.pokemonAt : [check.pokemonAt];
+      return cells.some((cell) => {
+        const pokemon = game.board[cell];
+        return !!pokemon && pokemon.owner === 1 && sameName(pokemon.card.name, check.name);
+      });
     }
     if ('selected' in check) return game.selectedPokemonCell === check.selected;
     if ('attacked' in check) return game.board[check.attacked]?.hasAttacked === true;
@@ -255,6 +259,9 @@ export function useTutorial(rawGame: GameApi, course: TutorialCourse, onFinish: 
 
   const game: GameApi = {
     ...rawGame,
+    // Didacticiel guidé : pas de bouton « Annuler l'effet » (les étapes doivent se faire dans l'ordre).
+    canCancelEffect: false,
+    cancelEffect: () => block(),
 
     handleHandCardPress: (card: GameCard, owner: Player) => {
       if (busy() || owner !== 1 || !(allow.hand ?? []).some((name) => sameName(name, card.name))) return block();

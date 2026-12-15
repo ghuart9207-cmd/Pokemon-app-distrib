@@ -334,6 +334,9 @@ export type ScriptBlock = {
   // ----- ÉTAPE 3 -----
   // switch / moveEnergy / moveDamage : la destination
   to?: ScriptTarget;
+  // returnToHand : 'free' = il pourra être reposé EN PLUS de la pose du tour, mais sans Énergie
+  // (par défaut 'normal' : il compte comme la pose du tour)
+  replacement?: 'free' | 'normal';
   // summon : nom du Pokémon qui apparaît
   pokemonName?: string;
   // action 'choose' : les choix proposés (chaque choix = un petit script)

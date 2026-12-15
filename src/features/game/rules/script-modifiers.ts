@@ -378,6 +378,25 @@ export function getScriptBoost(pokemon: PokemonInPlay, attackName: string): numb
     .reduce((total, modifier) => total + (modifier.amount ?? 0), 0);
 }
 
+/**
+ * Boosts « seulement contre … » (`vs`) quand l'attaque touche directement le JOUEUR adverse.
+ * Le joueur compte comme le Pokémon ACTIF (colonne vide en face) : seuls les `vs` sans contrainte
+ * sur le Pokémon lui-même (rien, ou seulement `position: 'active'`) s'appliquent.
+ */
+export function getScriptBoostVsPlayer(attacker: PokemonInPlay | null | undefined, attackName: string): number {
+  if (!attacker) return 0;
+  return getActiveModifiers(attacker)
+    .filter((modifier) => {
+      if (modifier.kind !== 'boost' || !modifier.vs) return false;
+      if (modifier.attackName && normalize(modifier.attackName) !== normalize(attackName)) return false;
+      const keys = Object.keys(modifier.vs).filter(
+        (key) => (modifier.vs as Record<string, unknown>)[key] !== undefined
+      );
+      return keys.every((key) => key === 'position') && (modifier.vs.position ?? 'active') === 'active';
+    })
+    .reduce((total, modifier) => total + (modifier.amount ?? 0), 0);
+}
+
 /** Boosts « seulement contre … » (`vs`) de l'attaquant qui s'appliquent à cette cible. */
 export function getScriptBoostVs(
   attacker: PokemonInPlay | null | undefined,

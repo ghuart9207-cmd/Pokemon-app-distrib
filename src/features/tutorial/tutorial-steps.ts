@@ -44,7 +44,7 @@ export type TutorialCheck =
   // la carte est sélectionnée dans la main
   | { selectedHand: string }
   // ce Pokémon est sur cette case
-  | { pokemonAt: string; name: string }
+    | { pokemonAt: string | string[]; name: string }
   // le Pokémon de cette case est sélectionné (ses infos sont à droite)
   | { selected: string }
   // le Pokémon de cette case a attaqué
@@ -125,39 +125,25 @@ export const TUTORIAL_OPPONENT_DECK = [
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
-    text: "Bienvenue dans l'arène ! Le but est d'infliger le plus de dégâts possible au joueur adverse.",
+    text: "Bienvenue dans l'arène ! Une partie dur 8 tours et le joueurs qui a subit le moins de dégâts gagne la partie. Les joueurs sont les cartes blanches situés à gauche de la main des joueurs",
   },
   {
-    text: 'Appuie sur Feunard dans ta main.',
-    allow: { hand: ['Feunard'] },
-    done: [{ selectedHand: 'Feunard' }],
+    text: "Pour infliger des dégâts au joueur adverse, tu dois d'abord poser un Pokémon sur le plateau.",
   },
   {
-    text: 'Pose Feunard sur la case B3.',
-    allow: { hand: ['Feunard'], cells: ['B3'] },
-    done: [{ pokemonAt: 'B3', name: 'Feunard' }],
+    text: "Le plateau est composé de 2 parties : Les cases A et B pour le joueur 1 (toi) et C et D pour l'adversaire.",
   },
   {
-    text: 'Feunard apparaît avec 2 Énergies.',
+    text: 'Pose ton Feunard sur une des cases B1 à B4, puis appuie dessus pour visualiser ses infos. Lorsqu’un Pokémon est posé sur le plateau, il apparaît avec 2 Énergies et en récupère 1 entre chaque tour.',
+    allow: { hand: ['Feunard'], cells: ['B1', 'B2', 'B3', 'B4'] },
+    done: [{ pokemonAt: ['B1', 'B2', 'B3', 'B4'], name: 'Feunard' }],
   },
   {
-    text: 'Appuie sur Feunard sur le plateau : les infos de la carte apparaissent à droite.',
-    allow: { cells: ['B3'] },
-    done: [{ selected: 'B3' }],
+    text: 'Maintenant sélectionne son attaque Lance-Flammes et appuie sur le bouton Attaquer. Comme aucun Pokémon adverse n’est sur la colonne en face de Feunard, l’attaque cible le joueur adverse qui subit 90 dégâts. Feunard se défausse une Énergie.',
+    
   },
   {
-    text: 'Appuie sur son attaque Lance-Flammes, puis sur le bouton Attaquer.',
-    allow: { cells: ['B3'], attack: true },
-    done: [{ attacked: 'B3' }],
-  },
-  {
-    text: "Comme aucun Pokémon adverse n'est sur la colonne en face de Feunard, l'attaque cible le joueur adverse.",
-  },
-  {
-    text: 'Le joueur adverse subit 90 dégâts, et Feunard défausse une Énergie.',
-  },
-  {
-    text: 'Appuie sur Fin du tour, tout en bas.',
+    text: 'Quand tu as finit de jouer appuie sur Fin du tour, tout en bas.',
     allow: { endTurn: true },
     done: [{ turnOf: 2 }],
   },
@@ -173,162 +159,32 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     opponent: [{ endTurn: true }],
   },
   {
-    text: 'Attaque Herbizarre avec Lance-Flammes.',
-    allow: { cells: ['B3'], attack: true },
-    done: [{ attacked: 'B3' }],
+    text: 'Pose Tartard devant herbizarre pour protéger ton  joueur. Tartard possède un talent qui si il est attaqué, le pokémon attaquant subit 20 dégâts.',
+    
   },
+  
   {
-    text: 'Herbizarre est mis K.O. : le joueur adverse subit 20 dégâts, car Herbizarre est un Niveau 1.',
-  },
-  {
-    text: 'Mets fin à ton tour.',
+    text: 'Pour utiliser l’attaque Ultimapoing il faut 1 Énergie de plus. Appuie donc sur Ondine, puis sur activer et choisit Tartard. Attaque maintenant avec tes Pokémons et met fin à ton tour.',
     allow: { endTurn: true },
     done: [{ turnOf: 2 }],
+
   },
   {
     text: "L'adversaire pose Tortank EX en C2 : il récupère 2 Énergies.",
     opponent: [{ place: 'Tortank EX', cell: 'C2' }],
   },
   {
-    text: 'Tortank EX attaque avec Surf et inflige 40 dégâts à ton joueur.',
+    text: 'Tortank EX attaque avec Surf et inflige 40 dégâts.',
     opponent: [{ attack: 'Surf', with: 'C2' }],
   },
   {
-    text: 'Pose Tartard en face de Tortank EX, sur la case B2.',
-    opponent: [{ endTurn: true }],
-    allow: { hand: ['Tartard'], cells: ['B2'] },
-    done: [{ pokemonAt: 'B2', name: 'Tartard' }],
+    text: 'Utilise la retraite de Tartard ou de Feunard, l’Energie indiqués sur le cout de retraite et l’Energie que le Pokémon va se défausser pour passez sur les cases de derrières.',
   },
   {
-    text: "Tartard récupère 2 Énergies, mais ne peut pas utiliser son attaque Ultimapoing : il lui manque une Énergie.",
+    text: "Pose Maintenant un de tes Pokémon sur le plateau. Les flèches bleus indiquent l'ordre dans lequel attaquer, attaques en suivant les flèches et met fin à ton tour.",
   },
   {
-    text: 'Appuie sur la carte Supporter Ondine, puis sur Activer. Choisis Face, puis appuie sur Valider le lancer.',
-    allow: { hand: ['Ondine'], trainer: true, coin: 'face' },
-    done: [{ waitingForTarget: true }],
-  },
-  {
-    text: "Appuie maintenant sur Tartard pour qu'il récupère une Énergie.",
-    allow: { cells: ['B2'] },
-    done: [{ energiesAtLeast: 3, cell: 'B2' }],
-  },
-  {
-    text: 'Maintenant, Tartard peut utiliser son attaque Ultimapoing : utilise-la.',
-    allow: { cells: ['B2'], attack: true },
-    done: [{ attacked: 'B2' }],
-  },
-  {
-    text: "Tortank EX subit 80 dégâts : il ne lui reste que 100 PV. Si tu l'attaques au prochain tour, il ne sera pas encore K.O.",
-  },
-  {
-    text: 'Attaque maintenant avec Feunard pour infliger des dégâts au joueur adverse, puis finis ton tour.',
-    allow: { cells: ['B3'], attack: true, endTurn: true },
-    done: [{ attacked: 'B3' }, { turnOf: 2 }],
-  },
-  {
-    text: 'Tortank EX récupère 1 Énergie : il peut maintenant utiliser Aquazooka.',
-  },
-  {
-    text: 'Ton Tartard subit 100 dégâts, mais Tortank EX subit 20 dégâts grâce au talent Contre-Attaque de Tartard.',
-    opponent: [{ attack: 'Aquazooka', with: 'C2' }],
-  },
-  {
-    text: 'Tortank EX est maintenant à portée du K.O. de ton Tartard.',
-  },
-  {
-    text: "L'adversaire pose Feunard en C3 et utilise l'attaque Lance-Flammes.",
-    opponent: [
-      { place: 'Feunard', cell: 'C3' },
-      { attack: 'Lances-Flammes', with: 'C3' },
-    ],
-  },
-  {
-    text: 'Ton Feunard est mis K.O. et ton joueur subit 20 dégâts.',
-  },
-  {
-    text: "Tartard ne récupère pas d'Énergie : il a déjà toutes les Énergies demandées par son attaque la plus coûteuse.",
-    opponent: [{ endTurn: true }],
-  },
-  {
-    text: "Utilise l'attaque Ultimapoing de Tartard.",
-    allow: { cells: ['B2'], attack: true },
-    done: [{ attacked: 'B2' }],
-  },
-  {
-    text: "Tortank EX est mis K.O. : comme c'est un Pokémon EX, le joueur adverse subit 50 dégâts.",
-  },
-  {
-    text: 'Pose maintenant Papilusion en B3 et utilise son talent.',
-    allow: { hand: ['Papilusion'], cells: ['B3'], talent: true },
-    done: [{ pokemonAt: 'B3', name: 'Papilusion' }, { talentUsed: 'B3' }],
-  },
-  {
-    text: "Tartard se soigne de 20 : il est maintenant hors de portée du K.O. du Fragilady de ton adversaire.",
-  },
-  {
-    text: 'Finis ton tour.',
-    allow: { endTurn: true },
-    done: [{ turnOf: 2 }],
-  },
-  {
-    text: "L'adversaire pose Fragilady en C2 et utilise son attaque Provision de Feuillage : Tartard subit 50 dégâts.",
-    opponent: [
-      { place: 'Fragilady', cell: 'C2' },
-      { attack: 'Provision de Feuillage', with: 'C2' },
-    ],
-  },
-  {
-    text: "Comme l'adversaire n'a pas de Pokémon Plante de banc, l'effet de l'attaque ne s'applique pas.",
-  },
-  {
-    text: 'Feunard utilise son attaque Lance-Flammes : Papilusion subit 90 dégâts.',
-    opponent: [{ attack: 'Lances-Flammes', with: 'C3' }],
-  },
-  {
-    text: 'Papilusion récupère 1 Énergie.',
-    opponent: [{ endTurn: true }],
-  },
-  {
-    text: 'Pose ton Fragilady en B1 et utilise son attaque Provision de Feuillage, puis choisis Papilusion.',
-    allow: { hand: ['Fragilady'], cells: ['B1', 'B3'], attack: true },
-    done: [{ pokemonAt: 'B1', name: 'Fragilady' }, { attacked: 'B1' }],
-  },
-  {
-    text: "Papilusion récupère 1 Énergie : les Énergies peuvent dépasser le coût de l'attaque la plus coûteuse quand elles viennent d'une attaque, d'un talent ou d'une carte Dresseur.",
-  },
-  {
-    text: 'Le joueur adverse subit 50 dégâts.',
-  },
-  {
-    text: 'Attaque avec ton Papilusion.',
-    allow: { cells: ['B3'], attack: true },
-    done: [{ attacked: 'B3' }],
-  },
-  {
-    text: "Tu ne peux plus attaquer avec Tartard : les attaques se font dans un certain ordre, soit de droite à gauche, soit de gauche à droite. Appuie sur Annuler le tour, tout en bas.",
-    allow: { cells: ['B2'], attack: true, undo: true },
-    done: [{ undone: true }],
-  },
-  {
-    text: 'Utilise la carte Supporter Erika sur Papilusion pour lui soigner 50 dégâts.',
-    allow: { hand: ['Erika'], trainer: true, cells: ['B3'] },
-    done: [{ played: 'Erika' }],
-  },
-  {
-    text: 'Utilise le talent de Papilusion pour lui soigner 20 dégâts.',
-    allow: { cells: ['B3'], talent: true },
-    done: [{ talentUsed: 'B3' }],
-  },
-  {
-    text: "Maintenant, Papilusion n'est plus à portée du K.O. de Feunard.",
-  },
-  {
-    text: 'Pose maintenant Fragilady en B1 et utilise les attaques de tes Pokémon de gauche à droite ou de droite à gauche. Une fois fini, mets fin à ton tour.',
-    allow: { hand: ['Fragilady'], cells: ['B1', 'B2', 'B3'], attack: true, endTurn: true },
-    done: [{ pokemonAt: 'B1', name: 'Fragilady' }, { turnOf: 2 }],
-  },
-  {
-    text: "Bravo, tu as gagné ! Tu as infligé 320 dégâts au joueur adverse et tu n'as subi que 60 dégâts.",
+    text: "Bravo, tu as gagné ! Tu peux maintenant passez à l'étape suivante ou tu affronteras un bot.",
   },
 ];
 

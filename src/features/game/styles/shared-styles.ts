@@ -117,7 +117,7 @@ export const sharedStyles = StyleSheet.create({
   message: {
     color: '#ffd700',
     textAlign: 'center',
-    fontSize: 15,
+    fontSize: 30,
   },
 
   attackTitle: {

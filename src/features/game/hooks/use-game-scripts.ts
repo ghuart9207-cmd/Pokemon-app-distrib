@@ -2,6 +2,8 @@ import { getPokemonCards } from '@/features/game/rules/pokemon-cards';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  addFreeReplacementToken,
+  getPokemonPlacementKey,
   applySpecialConditions,
   applySpecialConditionsToPlayer,
   canAttachEnergyFromSource,
@@ -42,6 +44,7 @@ import type {
   PlayerStatusState,
   PokemonInPlay,
   ScriptBlock,
+  ScriptTargetFilter,
   SetState,
   TrainerCard,
 } from '@/features/game/types';
@@ -91,9 +94,24 @@ type UseGameScriptsOptions = {
   startPokemonCoinFlip: (cellName: string, coinCount: number) => void;
   startTrainerCoinFlip: (trainer: TrainerCard, player: Player, coinCount: number) => void;
   prepareKOEnergyMove: (pokemon: PokemonInPlay, boardAfterKO: BoardState) => boolean;
+  // returnToHand avec replacement: 'free' (repose gratuite, sans Énergie)
+  setFreeReplacementTokens: SetState<Record<string, number>>;
+  setPokemonPlacementLocks: SetState<Record<string, number>>;
 };
 
 const PLAYER_TARGET = (player: Player) => `joueur-${player}`;
+
+/**
+ * Le joueur peut-il être visé malgré ce `filter` ?
+ * Le joueur compte comme un Pokémon : quand la colonne en face est vide, il est le Pokémon ACTIF ;
+ * sinon, il fait partie du BANC (banc = tous les Pokémon sauf l'actif).
+ * Donc pas de filtre, ou seulement `position` → oui (selon la colonne) ; tout autre filtre → non.
+ */
+function filterAllowsPlayer(filter: ScriptTargetFilter | undefined) {
+  if (!filter) return true;
+  const keys = Object.keys(filter).filter((key) => (filter as Record<string, unknown>)[key] !== undefined);
+  return keys.length === 1 && keys[0] === 'position';
+}
 
 /** Actions qui demandent une case d'arrivée (`to`). */
 const DESTINATION_ACTIONS: ScriptBlock['action'][] = ['switch', 'moveEnergy', 'moveDamage', 'swapDamage'];
@@ -517,7 +535,10 @@ export function useGameScripts(options: UseGameScriptsOptions) {
 
     const toBlock = destinationBlock(block);
     return getCandidates(script, toBlock, working).filter((cell) => {
-      if (sources.includes(cell)) return false;
+      // Un Pokémon ne s'envoie rien à lui-même… sauf moveEnergy depuis PLUSIEURS Pokémon
+      // (ex : Major Bob « toutes les Énergies de vos Pokémon vers Raichu ») : Raichu peut recevoir,
+      // il garde simplement les siennes.
+      if (sources.includes(cell) && !(block.action === 'moveEnergy' && sources.length > 1)) return false;
       const pokemon = working[cell];
       if (block.action === 'moveEnergy' && pokemon && !canAttachEnergyFromSource(pokemon, 'field')) return false;
       return true;
@@ -569,7 +590,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
       // (dégâts, marqueurs et états spéciaux seulement, et sans contrainte `filter`).
       const playerCanBeHit =
         (block.action === 'damage' || block.action === 'counters' || block.action === 'condition') &&
-        !block.target?.filter;
+        filterAllowsPlayer(block.target?.filter);
 
       return players.flatMap((player) => {
         const cell = activeCellInSourceColumn(working, script.sourceCell!, player);
@@ -578,6 +599,13 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         return playerCanBeHit ? [PLAYER_TARGET(player)] : [];
       });
     }
+
+    // Le joueur adverse est-il l'actif (colonne vide en face du Pokémon source) ?
+    const playerIsActive = (player: Player) => {
+      if (!script.sourceCell) return false;
+      const cell = activeCellInSourceColumn(working, script.sourceCell, player);
+      return !cell || !working[cell];
+    };
 
     const pokemonCells = Object.entries(working)
       .filter(([cell, pokemon]) => {
@@ -591,15 +619,41 @@ export function useGameScripts(options: UseGameScriptsOptions) {
     // Sur ce plateau, les joueurs comptent comme des Pokémon : pour des dégâts, des marqueurs
     // ou un état spécial « sur l'un des Pokémon de l'adversaire », on peut aussi cliquer sur
     // le JOUEUR (sauf avec un `filter`, ou target.includePlayer: false).
+    // `who: 'all'` avec `position` : le joueur est touché comme les autres Pokémon de cette position
+    // (ex : « 20 dégâts à chacun des Pokémon de banc adverses » → le joueur aussi s'il n'est pas l'actif).
+    const position = block.target?.filter?.position;
+    if (
+      who === 'all' &&
+      position &&
+      script.sourceCell &&
+      block.target?.includePlayer !== false &&
+      filterAllowsPlayer(block.target?.filter) &&
+      (block.action === 'damage' || block.action === 'counters' || block.action === 'condition')
+    ) {
+      const hitPlayers = players
+        .filter((player) => player !== script.player)
+        .filter((player) => (position === 'active') === playerIsActive(player));
+      return [...pokemonCells, ...hitPlayers.map(PLAYER_TARGET)];
+    }
+
     const playerCanBeChosen =
       who === 'chosen' &&
       block.target?.includePlayer !== false &&
-      !block.target?.filter &&
+      filterAllowsPlayer(block.target?.filter) &&
       (block.action === 'damage' || block.action === 'counters' || block.action === 'condition');
 
-    return playerCanBeChosen
-      ? [...pokemonCells, ...players.filter((player) => player !== script.player).map(PLAYER_TARGET)]
-      : pokemonCells;
+    if (!playerCanBeChosen) return pokemonCells;
+
+    const opponents = players.filter((player) => player !== script.player);
+
+    // Avec `position` : le joueur est l'actif si la colonne en face est vide, sinon il est du banc.
+    if (position) {
+      if (!script.sourceCell) return pokemonCells;
+      const matching = opponents.filter((player) => (position === 'active') === playerIsActive(player));
+      return [...pokemonCells, ...matching.map(PLAYER_TARGET)];
+    }
+
+    return [...pokemonCells, ...opponents.map(PLAYER_TARGET)];
   }
 
   // ---------------------------------------------------------------
@@ -978,6 +1032,18 @@ export function useGameScripts(options: UseGameScriptsOptions) {
           ...getPokemonCards(pokemon),
           ...(pokemon.attachedTool ? [pokemon.attachedTool] : []),
         ]);
+
+        // replacement: 'free' → il pourra être reposé en plus de la pose du tour, sans Énergie
+        const replacement = block.replacement ?? script.trainerCard?.returnToHandReplacement ?? 'normal';
+        if (replacement === 'free') {
+          // reposable seulement à partir du prochain tour
+          const lockKey = getPokemonPlacementKey(pokemon.owner, pokemon.card.id);
+          options.setPokemonPlacementLocks((locks: Record<string, number>) => ({ ...locks, [lockKey]: options.round }));
+          options.setFreeReplacementTokens((tokens: Record<string, number>) =>
+            addFreeReplacementToken(tokens, pokemon.owner, pokemon.card.id)
+          );
+          return `${pokemon.card.name} retourne dans la main (tu pourras le reposer dès ton prochain tour, en plus de ta pose du tour, sans Énergie)`;
+        }
         return `${pokemon.card.name} retourne dans la main`;
       }
 
@@ -1393,6 +1459,7 @@ export function useGameScripts(options: UseGameScriptsOptions) {
         }
 
         for (const target of targets) {
+          if (target === toCell) continue; // le Pokémon qui reçoit garde ses propres Énergies
           const text = applyMove(block, working, target, toCell, multiplier);
           if (text) texts.push(text);
         }
@@ -1626,7 +1693,45 @@ export function useGameScripts(options: UseGameScriptsOptions) {
     return getCandidates(pendingScript, block, board).includes(key) && !(pendingScript.chosenCells ?? []).includes(key);
   }
 
+  /**
+   * Une carte Dresseur « script » a-t-elle au moins une cible ?
+   * On regarde le premier bloc qui demande de choisir une cible (ex : Erika → un Pokémon Plante blessé).
+   */
+  function scriptTrainerHasTarget(card: TrainerCard, player: Player): boolean {
+    const blocks = card.script ?? [];
+    const block = blocks.find(
+      (candidate) =>
+        !!candidate.target &&
+        (candidate.target.who ?? 'chosen') === 'chosen' &&
+        candidate.action !== 'summon'
+    );
+    if (!block) return true;
+
+    const script: PendingScript = {
+      player,
+      sourceName: card.name,
+      sourceCell: null,
+      trainerCard: card,
+      blocks,
+      index: 0,
+      stage: 'run',
+      chosenCells: [],
+      turnId: 0,
+    };
+
+    let candidates = getCandidates(script, block, board);
+    // Soin : seulement les Pokémon qui ont des dégâts.
+    if (block.action === 'heal') {
+      candidates = candidates.filter((cell) => {
+        const pokemon = board[cell];
+        return !!pokemon && pokemon.currentHp < getPokemonMaxHp(pokemon);
+      });
+    }
+    return candidates.length > 0;
+  }
+
   return {
+    scriptTrainerHasTarget,
     handleScriptPlayerPress,
     canScriptSelectPlayer,
     answerScriptOptional,

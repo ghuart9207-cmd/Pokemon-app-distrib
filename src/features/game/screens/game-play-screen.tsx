@@ -11,6 +11,8 @@ import { EnergyGatherPrompt } from '@/features/game/components/panels/energy-gat
 import { HandPokemonPreview } from '@/features/game/components/panels/hand-pokemon-preview';
 import { ForfeitButton } from '@/features/game/components/panels/forfeit-button';
 import { UndoTurnButton } from '@/features/game/components/panels/undo-turn-button';
+import { CancelEffectButton } from '@/features/game/components/panels/cancel-effect-button';
+import { EndTurnButton } from '@/features/game/components/panels/end-turn-button';
 import { TutorialPanel, type TutorialPanelInfo } from '@/features/game/components/panels/tutorial-panel';
 import type { SummonChoices } from '@/features/game/rules';
 import type { DiscardSummonCandidate } from '@/features/game/rules';
@@ -144,6 +146,13 @@ type GamePlayScreenProps = {
   onRestartSameCards: () => void;
   onForfeit: (player: Player) => void;
   onUndoTurn: () => void;
+  // Effet en cours : bouton « Annuler l'effet »
+  canCancelEffect?: boolean;
+  // Flèches bleues de l'ordre d'attaque (case → côté d'où vient la flèche)
+  attackOrderArrows?: Record<string, 'left' | 'right'>;
+  // Fin du tour : avertissement s'il reste une attaque ou un Dresseur utilisable
+  remainingTurnActions?: { canAttack: boolean; canPlayTrainer: boolean };
+  onCancelEffect?: () => void;
   // En ligne : le joueur de cet écran (c'est lui qui peut abandonner).
   localPlayer?: Player;
   onRestart: () => void;
@@ -180,6 +189,17 @@ const handWithSideStyle = { flexBasis: 940, flexGrow: 0, flexShrink: 1, minWidth
 const handSideStyle = { flex: 1, minWidth: 260 };
 
 export function GamePlayScreen(props: GamePlayScreenProps) {
+  // C'est le tour du joueur de cet écran (hors ligne : toujours vrai).
+  const isMyTurnHere = props.localPlayer === undefined || props.localPlayer === props.currentPlayer;
+
+  // « Annuler l'effet » : seulement pour le joueur dont c'est le tour (en ligne : sur son appareil).
+  const cancelEffectButton =
+    !props.gameOver &&
+    props.canCancelEffect &&
+    props.onCancelEffect &&
+    (props.localPlayer === undefined || props.localPlayer === props.currentPlayer) ? (
+      <CancelEffectButton onCancel={props.onCancelEffect} />
+    ) : null;
   const pendingOptionalDamage = props.pendingOptionalBonusDamageChoice;
 
 const optionalDamageBenchTargets: {
@@ -256,6 +276,7 @@ const dragonPokemon = dragonChoice
             selectable={props.canSelectPlayerTarget(1)}
             onTargetPress={props.onTargetPress}
             onHandCardPress={props.onHandCardPress}
+            showSkins={props.localPlayer === undefined ? true : props.localPlayer === 1}
           />
         </View>
         {props.localPlayer === 1 && props.handSide && <View style={handSideStyle}>{props.handSide}</View>}
@@ -276,6 +297,7 @@ const dragonPokemon = dragonChoice
           <Text style={sharedStyles.message}>{props.message}</Text>
         </View>
       )}
+      {cancelEffectButton}
 
       <ScrollView
         horizontal
@@ -288,6 +310,7 @@ const dragonPokemon = dragonChoice
           <View style={styles.boardWrapper}>
             <PokemonBoard
               board={props.board}
+              attackArrows={isMyTurnHere ? props.attackOrderArrows : undefined}
               selectedCell={props.selectedPokemonCell}
               onCellPress={props.onCellPress}
               onToolPress={props.onToolPress}
@@ -496,15 +519,21 @@ onActivateTalent={props.onActivateTalent}
             selectable={props.canSelectPlayerTarget(2)}
             onTargetPress={props.onTargetPress}
             onHandCardPress={props.onHandCardPress}
+            showSkins={props.localPlayer === 2}
           />
         </View>
         {props.localPlayer === 2 && props.handSide && <View style={handSideStyle}>{props.handSide}</View>}
       </View>
 
+      {cancelEffectButton}
       {!props.gameOver && (
-        <Pressable onPress={props.onEndTurn} style={styles.endTurnButton}>
-          <Text style={styles.endTurnText}>FIN DU TOUR</Text>
-        </Pressable>
+        <EndTurnButton
+          onEndTurn={props.onEndTurn}
+          canStillAttack={isMyTurnHere && !!props.remainingTurnActions?.canAttack}
+          canStillPlayTrainer={isMyTurnHere && !!props.remainingTurnActions?.canPlayTrainer}
+          buttonStyle={styles.endTurnButton}
+          textStyle={styles.endTurnText}
+        />
       )}
       {/* Seul le joueur dont c'est le tour peut annuler (en ligne : sur son appareil). */}
       {!props.gameOver &&

@@ -9,7 +9,7 @@ export const guerilande: PokemonCard = {
   maxHp: 70,
   retreatCost: 1,
   
-  artwork: require('../../../../../assets/images/farfaduvet-card.png'),
+  artwork: require('../../../../../assets/images/guerilande-card.png'),
   talent: {
   name: 'Oeuf Frais',
   type: 'passive',
